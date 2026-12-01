@@ -2,10 +2,11 @@
 
 **Keyer** — это современная и легковесная библиотека для работы с системными хранилищами паролей напрямую из Java.
 
-## Keyer 1.9 is comming soon!
+## Keyer 1.9 is coming soon!
 - JPMS
 - more keyer methods
-- virify dialog customizing
+- verify dialog customizing
+- Linux(Debian, Ubuntu) support. Tests on real machines!
 - and other
 
 ![Java Version](https://img.shields.io/badge/Java%2025-green)
@@ -162,4 +163,4 @@ Keyer тестируется через GitHub Actions при каждом пу�
 Keyer выпускается под [The Unlicense](https://unlicense.org).
 Пользуйтесь на здоровье!
 
-> Не забудьте добавить `--enable-native-access={MODULE-NAME}` или `--enable-native-access=ALL-UNNAMED` в **VM-OPTIONS**
+> Не забудьте добавить `--enable-native-access=plovdev.keyer` в **VM-OPTIONS**

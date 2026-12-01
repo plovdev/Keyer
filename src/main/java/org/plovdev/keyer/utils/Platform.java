@@ -1,4 +1,4 @@
-package org.plovdev.keyer;
+package org.plovdev.keyer.utils;
 
 /**
  * Supported operating system platforms for native keychain access.

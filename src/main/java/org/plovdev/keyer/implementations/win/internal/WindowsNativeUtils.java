@@ -3,11 +3,15 @@ package org.plovdev.keyer.implementations.win.internal;
 import org.jspecify.annotations.NonNull;
 import org.plovdev.keyer.exceptions.*;
 
+import java.io.InputStream;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.VarHandle;
 import java.nio.charset.StandardCharsets;
+import java.util.Properties;
 
+import static org.plovdev.keyer.implementations.win.internal.VerifyDialogConfig.DEFAULT_CAPTION;
+import static org.plovdev.keyer.implementations.win.internal.VerifyDialogConfig.DEFAULT_TITLE;
 import static org.plovdev.keyer.utils.NativeUtils.*;
 
 /**
@@ -19,7 +23,7 @@ import static org.plovdev.keyer.utils.NativeUtils.*;
  * This class cannot be instantiated.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.8-beta
  */
 public final class WindowsNativeUtils {
@@ -38,6 +42,7 @@ public final class WindowsNativeUtils {
     //====ERROR CODES====\\
     static final int NOT_FOUND = 1168;
     static final int ACCESS_DENIED = 5;
+    static final int ACCOUNT_BLOCKED = 1909;
     static final int INVALID_PARAMETER = 87;
     static final int ALREADY_EXISTS = 1310;
     static final int CALL_NOT_IMPLEMENTED = 120;
@@ -126,6 +131,8 @@ public final class WindowsNativeUtils {
                 break;
             case ACCESS_DENIED:
                 throw new AccessDeniedException();
+            case 1909:
+                throw new AccountBlockedException("Account blocked");
             case INVALID_PARAMETER:
                 throw new IllegalArgumentException();
             case CALL_NOT_IMPLEMENTED:
@@ -136,6 +143,25 @@ public final class WindowsNativeUtils {
                 throw new VerificationPasswordNotSpecifiedException();
             default:
                 throw new KeyerException(String.format("Failed to get password (Code: %d)", status));
+        }
+    }
+
+    static VerifyDialogConfig loadVerifyDialogConfig() {
+        String fileName = "wcm-verify-dialog.config";
+        ClassLoader cl = Thread.currentThread().getContextClassLoader();
+        InputStream configStream = (cl != null) ? cl.getResourceAsStream(fileName) : ClassLoader.getSystemResourceAsStream(fileName);
+
+        if (configStream == null) {
+            return VerifyDialogConfig.DEFAULT_DIALOG;
+        }
+
+        try (configStream) {
+            Properties dialogConfig = new Properties();
+            dialogConfig.load(configStream);
+
+            return new VerifyDialogConfig(dialogConfig.getProperty("dialog.title", DEFAULT_TITLE), dialogConfig.getProperty("dialog.caption", DEFAULT_CAPTION));
+        } catch (Exception e) {
+            throw new RuntimeException(e);
         }
     }
 }

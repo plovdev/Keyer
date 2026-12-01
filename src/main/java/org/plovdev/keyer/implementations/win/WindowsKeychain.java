@@ -82,4 +82,14 @@ public class WindowsKeychain implements Keychain {
     public Set<AuthorizationMethod> supportedAuthMethods() {
         return SUPPORTED_METHODS;
     }
+
+    @Override
+    public Set<String> aliases() {
+        return Set.of();
+    }
+
+    @Override
+    public void deleteAll() {
+
+    }
 }

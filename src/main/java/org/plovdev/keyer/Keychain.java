@@ -5,6 +5,7 @@ import org.plovdev.keyer.exceptions.PlatformNotSupportedException;
 import org.plovdev.keyer.implementations.mac.MacKeychain;
 import org.plovdev.keyer.implementations.unix.UnixKeychain;
 import org.plovdev.keyer.implementations.win.WindowsKeychain;
+import org.plovdev.keyer.utils.Platform;
 
 import java.util.Set;
 
@@ -158,4 +159,8 @@ public interface Keychain {
      * @return an unmodifiable set of supported {@link AuthorizationMethod}s
      */
     Set<AuthorizationMethod> supportedAuthMethods();
+
+    Set<String> aliases();
+
+    void deleteAll();
 }

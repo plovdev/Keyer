@@ -1,6 +1,6 @@
 package org.plovdev.keyer.exceptions;
 
-import org.plovdev.keyer.Platform;
+import org.plovdev.keyer.utils.Platform;
 
 /**
  * Thrown when the current operating system has no Keyer backend.

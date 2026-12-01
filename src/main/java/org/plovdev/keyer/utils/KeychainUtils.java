@@ -2,7 +2,6 @@ package org.plovdev.keyer.utils;
 
 import org.jspecify.annotations.NonNull;
 import org.plovdev.keyer.AuthorizationMethod;
-import org.plovdev.keyer.Platform;
 import org.plovdev.keyer.exceptions.PlatformNotSupportedException;
 import org.plovdev.keyer.exceptions.UnsupportedAuthorizationMethodException;
 

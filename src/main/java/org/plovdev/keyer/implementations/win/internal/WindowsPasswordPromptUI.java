@@ -25,7 +25,7 @@ import static org.plovdev.keyer.utils.NativeUtils.*;
  * This class cannot be instantiated.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.8-beta
  */
 public final class WindowsPasswordPromptUI {
@@ -33,10 +33,9 @@ public final class WindowsPasswordPromptUI {
     private static final Arena SHARED_UI_ARENA = Arena.ofShared();
 
     private static final int CRED_PACK_GENERIC_CREDENTIALS = 0x4;
+
     private static final int CREDUIWIN_GENERIC = 0x1;
     private static final int CREDUIWIN_IN_CRED_ONLY = 0x20;
-    private static final int CREDUIWIN_ENUMERATE_CURRENT_USER = 0x200;
-    private static final int CREDUIWIN_SECURE_PROMPT = 0x1000; // for future
 
     private static final SymbolLookup CRED_UI = SymbolLookup.libraryLookup("Credui", SHARED_UI_ARENA);
 
@@ -83,10 +82,12 @@ public final class WindowsPasswordPromptUI {
       and fills the message and caption text with UTF-16LE encoded strings.
      */
     static {
+        VerifyDialogConfig config = loadVerifyDialogConfig();
+
         CB_SIZE.set(CREDUI_INFO_SEGMENT, 0, (int) CREDUI_INFO_SEGMENT.byteSize());
         HWND_PARENT.set(CREDUI_INFO_SEGMENT, 0, NULL);
-        PSZ_MESSAGE.set(CREDUI_INFO_SEGMENT, 0, SHARED_UI_ARENA.allocateFrom("Enter password:", StandardCharsets.UTF_16LE));
-        PSZ_CAPTION.set(CREDUI_INFO_SEGMENT, 0, SHARED_UI_ARENA.allocateFrom("Keyer", StandardCharsets.UTF_16LE));
+        PSZ_MESSAGE.set(CREDUI_INFO_SEGMENT, 0, SHARED_UI_ARENA.allocateFrom(config.title(), StandardCharsets.UTF_16LE));
+        PSZ_CAPTION.set(CREDUI_INFO_SEGMENT, 0, SHARED_UI_ARENA.allocateFrom(config.caption(), StandardCharsets.UTF_16LE));
         HBM_BANNER.set(CREDUI_INFO_SEGMENT, 0, NULL);
     }
 

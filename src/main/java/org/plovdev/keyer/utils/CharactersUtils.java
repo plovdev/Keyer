@@ -25,32 +25,6 @@ public final class CharactersUtils {
     }
 
     /**
-     * Converts a char array to a UTF-8 byte array.
-     *
-     * @param chars the characters to encode
-     * @return the encoded bytes
-     */
-    public static byte @NonNull [] charsUTF_8ToBytes(char[] chars) {
-        ByteBuffer bb = StandardCharsets.UTF_8.encode(CharBuffer.wrap(chars));
-        byte[] bytes = new byte[bb.remaining()];
-        bb.get(bytes);
-        return bytes;
-    }
-
-    /**
-     * Converts a UTF-8 byte array to a char array.
-     *
-     * @param bytes the bytes to decode
-     * @return the decoded characters
-     */
-    public static char @NonNull [] bytesToCharsUTF_8(byte[] bytes) {
-        CharBuffer cb = StandardCharsets.UTF_8.decode(ByteBuffer.wrap(bytes));
-        char[] chars = new char[cb.remaining()];
-        cb.get(chars);
-        return chars;
-    }
-
-    /**
      * Converts a char array to a UTF-16LE byte array.
      *
      * @param chars the characters to encode

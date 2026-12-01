@@ -106,7 +106,7 @@ public final class WindowsPasswordCheckerImpl {
                 MemorySegment phToken = phTokenSegment.get(ADDRESS, 0);
                 if (!phToken.equals(MemorySegment.NULL)) {
                     int closeResult = (int) CLOSE_HANDLE.invokeExact(phToken);
-                    log.debug("Close token handle result: {}", closeResult);
+                    log.trace("Close token handle result: {}", closeResult);
                 }
             }
         } catch (KeyerException | IllegalStateException | IllegalArgumentException e) {
