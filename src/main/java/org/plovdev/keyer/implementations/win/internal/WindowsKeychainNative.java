@@ -1,4 +1,4 @@
-package org.plovdev.keyer.implementations.win;
+package org.plovdev.keyer.implementations.win.internal;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Objects;
 
-import static org.plovdev.keyer.implementations.win.WindowsNativeUtils.*;
+import static org.plovdev.keyer.implementations.win.internal.WindowsNativeUtils.*;
 import static org.plovdev.keyer.utils.NativeUtils.LINKER;
 import static org.plovdev.keyer.utils.NativeUtils.findFunction;
 
@@ -196,7 +196,7 @@ public final class WindowsKeychainNative {
                     log.debug("No authentication method");
                 } else if (authMethod == 1) {
                     log.debug("Auth method is password.");
-                    WindowsPasswordPromptUI.showInputPasswordDialog().ifPresent(WindowsPasswordChecker::checkPassword);
+                    WindowsPasswordPromptUI.showInputPasswordDialog().ifPresent(WindowsPasswordCheckerImpl::checkPassword);
                 } else {
                     log.debug("Unknown authentication method: {}", authMethod);
                 }

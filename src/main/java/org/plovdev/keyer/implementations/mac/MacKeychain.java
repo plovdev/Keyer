@@ -2,6 +2,7 @@ package org.plovdev.keyer.implementations.mac;
 
 import org.plovdev.keyer.AuthorizationMethod;
 import org.plovdev.keyer.Keychain;
+import org.plovdev.keyer.implementations.mac.internal.MacOsKeychainNative;
 
 import java.util.Set;
 

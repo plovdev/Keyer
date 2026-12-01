@@ -1,4 +1,4 @@
-package org.plovdev.keyer.implementations.mac;
+package org.plovdev.keyer.implementations.mac.internal;
 
 import org.jspecify.annotations.Nullable;
 import org.plovdev.keyer.AuthorizationMethod;
@@ -17,7 +17,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
-import static org.plovdev.keyer.implementations.mac.MacOsNativeUtils.*;
+import static org.plovdev.keyer.implementations.mac.internal.MacOsNativeUtils.*;
 import static org.plovdev.keyer.utils.NativeUtils.*;
 
 /**

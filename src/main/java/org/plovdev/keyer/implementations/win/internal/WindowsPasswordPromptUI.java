@@ -1,4 +1,4 @@
-package org.plovdev.keyer.implementations.win;
+package org.plovdev.keyer.implementations.win.internal;
 
 import org.jspecify.annotations.NonNull;
 import org.plovdev.keyer.exceptions.KeyerException;
@@ -13,7 +13,7 @@ import java.util.Optional;
 
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.*;
-import static org.plovdev.keyer.implementations.win.WindowsNativeUtils.*;
+import static org.plovdev.keyer.implementations.win.internal.WindowsNativeUtils.*;
 import static org.plovdev.keyer.utils.NativeUtils.*;
 
 /**
@@ -194,7 +194,7 @@ public final class WindowsPasswordPromptUI {
      * @throws KeyerException                                               if the dialog cannot be shown or a native call fails
      */
     public static @NonNull Optional<char[]> showInputPasswordDialog() {
-        if (WindowsPasswordChecker.isPasswordInstalled()) {
+        if (WindowsPasswordCheckerImpl.isPasswordInstalled()) {
             try (Arena arena = Arena.ofConfined()) {
                 MemorySegment authPackage = arena.allocate(JAVA_INT);
                 MemorySegment outSegment = arena.allocate(ADDRESS);

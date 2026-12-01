@@ -1,4 +1,4 @@
-package org.plovdev.keyer.implementations.mac;
+package org.plovdev.keyer.implementations.mac.internal;
 
 import org.jspecify.annotations.NonNull;
 import org.plovdev.keyer.exceptions.AccessDeniedException;

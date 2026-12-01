@@ -26,7 +26,7 @@ public class EdgeCasesTest {
 
     @Test
     void testVeryLongPassword() {
-        char[] longPass = new char[Platform.guessPlatform() == Platform.MAC ? 10000 : 500];
+        char[] longPass = new char[Platform.currentPlatform() == Platform.MAC ? 10000 : 500];
         Arrays.fill(longPass, 'a');
         assertDoesNotThrow(() -> keychain.setPassword(ALIAS, longPass));
         assertArrayEquals(longPass, keychain.getPassword(ALIAS));

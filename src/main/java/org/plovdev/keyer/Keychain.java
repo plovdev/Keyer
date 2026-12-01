@@ -51,7 +51,7 @@ public interface Keychain {
      * @throws PlatformNotSupportedException if the current platform is not supported.
      */
     static @NonNull Keychain getKeychain(String appId) {
-        Platform platform = Platform.guessPlatform();
+        Platform platform = Platform.currentPlatform();
         return switch (platform) {
             case WINDOWS -> new WindowsKeychain(appId);
             case MAC -> new MacKeychain(appId);

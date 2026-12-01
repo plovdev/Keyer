@@ -2,6 +2,7 @@ package org.plovdev.keyer.implementations.unix;
 
 import org.plovdev.keyer.AuthorizationMethod;
 import org.plovdev.keyer.Keychain;
+import org.plovdev.keyer.implementations.unix.internal.UnixKeychainNative;
 import org.plovdev.keyer.utils.KeychainUtils;
 
 import java.util.Set;

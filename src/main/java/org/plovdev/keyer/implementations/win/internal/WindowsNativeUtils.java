@@ -1,4 +1,4 @@
-package org.plovdev.keyer.implementations.win;
+package org.plovdev.keyer.implementations.win.internal;
 
 import org.jspecify.annotations.NonNull;
 import org.plovdev.keyer.exceptions.*;

@@ -35,31 +35,31 @@ class PlatformTest {
             "SunOS,                    OTHER",
             "Solaris,                  OTHER"
     })
-    void guessPlatform_known(String osName, Platform expected) {
+    void currentPlatform_known(String osName, Platform expected) {
         System.setProperty("os.name", osName);
-        assertEquals(expected, Platform.guessPlatform(), "os.name=" + osName);
+        assertEquals(expected, Platform.currentPlatform(), "os.name=" + osName);
     }
 
     @Test
-    void guessPlatform_darwin_isMac() {
+    void currentPlatform_darwin_isMac() {
         System.setProperty("os.name", "Darwin");
-        assertEquals(Platform.MAC, Platform.guessPlatform());
+        assertEquals(Platform.MAC, Platform.currentPlatform());
     }
 
     @Test
-    void guessPlatform_nullOsName() {
+    void currentPlatform_nullOsName() {
         System.clearProperty("os.name");
-        assertThrows(NullPointerException.class, Platform::guessPlatform);
+        assertThrows(NullPointerException.class, Platform::currentPlatform);
     }
 
     @Test
-    void guessPlatform_trimAndCase() {
+    void currentPlatform_trimAndCase() {
         System.setProperty("os.name", "  WINDOWS 10  ");
-        assertEquals(Platform.WINDOWS, Platform.guessPlatform());
+        assertEquals(Platform.WINDOWS, Platform.currentPlatform());
     }
 
     @Test
-    void guessPlatform_noThrow() {
-        assertDoesNotThrow(Platform::guessPlatform);
+    void currentPlatform_noThrow() {
+        assertDoesNotThrow(Platform::currentPlatform);
     }
 }

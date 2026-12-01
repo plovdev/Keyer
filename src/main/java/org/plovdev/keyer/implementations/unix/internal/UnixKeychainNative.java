@@ -1,4 +1,4 @@
-package org.plovdev.keyer.implementations.unix;
+package org.plovdev.keyer.implementations.unix.internal;
 
 import org.jspecify.annotations.Nullable;
 import org.plovdev.keyer.exceptions.AccessDeniedException;
@@ -12,7 +12,7 @@ import java.lang.invoke.MethodHandle;
 import java.util.Arrays;
 import java.util.Objects;
 
-import static org.plovdev.keyer.implementations.unix.UnixNativeUtils.*;
+import static org.plovdev.keyer.implementations.unix.internal.UnixNativeUtils.*;
 import static org.plovdev.keyer.utils.NativeUtils.LINKER;
 import static org.plovdev.keyer.utils.NativeUtils.findFunction;
 

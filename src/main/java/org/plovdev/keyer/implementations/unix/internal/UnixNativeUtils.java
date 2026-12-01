@@ -1,4 +1,4 @@
-package org.plovdev.keyer.implementations.unix;
+package org.plovdev.keyer.implementations.unix.internal;
 
 import org.jspecify.annotations.NonNull;
 import org.plovdev.keyer.Keychain;
