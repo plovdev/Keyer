@@ -107,7 +107,7 @@ public final class UnixKeychainNative {
             }
 
             try (SecretValue value = new SecretValue(secureValuePtr)) {
-                return value.getValue();
+                return Arrays.copyOf(value.getValue(), value.getLength());
             }
         } catch (Throwable t) {
             throw new KeyerException("Error getting password", t);
