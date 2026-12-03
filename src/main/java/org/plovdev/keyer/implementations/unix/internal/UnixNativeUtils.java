@@ -10,6 +10,8 @@ import org.slf4j.LoggerFactory;
 import java.lang.foreign.*;
 import java.lang.invoke.VarHandle;
 
+import static java.lang.foreign.MemoryLayout.PathElement.groupElement;
+import static java.lang.foreign.MemoryLayout.PathElement.sequenceElement;
 import static java.lang.foreign.MemoryLayout.paddingLayout;
 import static java.lang.foreign.MemoryLayout.sequenceLayout;
 import static java.lang.foreign.ValueLayout.ADDRESS;
@@ -36,20 +38,22 @@ public final class UnixNativeUtils {
 
     private static final StructLayout SECRET_SCHEMA_ATTR = MemoryLayout.structLayout(
             ADDRESS.withName("name"),
-            JAVA_INT.withName("type")
+            JAVA_INT.withName("type"),
+            paddingLayout(4)
     );
     private static final SequenceLayout SECRET_SCHEMA_ATTRS = sequenceLayout(32, SECRET_SCHEMA_ATTR);
     private static final StructLayout SECRET_SCHEMA = MemoryLayout.structLayout(
             ADDRESS.withName("name"),
             JAVA_INT.withName("flags"),
+            paddingLayout(4),
             SECRET_SCHEMA_ATTRS.withName("attributes"),
             paddingLayout(64)
     );
     private static final VarHandle SCHEMA_NAME_HANDLE = NativeUtils.createVarHandle(SECRET_SCHEMA, "name");
     private static final VarHandle SCHEMA_FLAGS_HANDLE = NativeUtils.createVarHandle(SECRET_SCHEMA, "flags");
-    private static final VarHandle SCHEMA_ATTRS_HANDLE = NativeUtils.createVarHandle(SECRET_SCHEMA, "attributes");
-    private static final VarHandle SCHEMA_ATTR_NAME_HANDLE = NativeUtils.createVarHandle(SECRET_SCHEMA_ATTR, "name");
-    private static final VarHandle SCHEMA_ATTR_TYPE_HANDLE = NativeUtils.createVarHandle(SECRET_SCHEMA_ATTR, "type");
+
+    private static final VarHandle SCHEMA_ATTR0_NAME_HANDLE = SECRET_SCHEMA.varHandle(groupElement("attributes"), sequenceElement(0), groupElement("name"));
+    private static final VarHandle SCHEMA_ATTR0_TYPE_HANDLE = SECRET_SCHEMA.varHandle(groupElement("attributes"), sequenceElement(0), groupElement("type"));
 
     private static final int SCHEMA_ATTRIBUTE_STRING = 0;
 
@@ -96,22 +100,19 @@ public final class UnixNativeUtils {
 
     static @NonNull GError readGError(@NonNull MemorySegment errorPtr) {
         String message = "Unknown GLib error";
-        MemorySegment messagePtr = errorPtr.get(ValueLayout.ADDRESS, 0);
+        MemorySegment messagePtr = errorPtr.get(ValueLayout.ADDRESS, 8);
         if (messagePtr.address() != 0) {
             message = messagePtr.getString(0);
         }
-        return new GError(message, errorPtr.get(ValueLayout.JAVA_INT, 8));
+        return new GError(message, errorPtr.get(ValueLayout.JAVA_INT, 4));
     }
 
     static MemorySegment createSchema(@NonNull Arena arena, String appId) {
-        MemorySegment schemaAttributes = arena.allocate(SECRET_SCHEMA_ATTRS, 1);
-        SCHEMA_ATTR_NAME_HANDLE.set(schemaAttributes, 0L, arena.allocateFrom(appId));
-        SCHEMA_ATTR_TYPE_HANDLE.set(schemaAttributes, 0L, SCHEMA_ATTRIBUTE_STRING);
-
         MemorySegment schemaSegment = arena.allocate(SECRET_SCHEMA);
-        SCHEMA_NAME_HANDLE.set(schemaSegment, 0L, arena.allocateFrom("alias"));
+        SCHEMA_NAME_HANDLE.set(schemaSegment, 0L, arena.allocateFrom(appId));
         SCHEMA_FLAGS_HANDLE.set(schemaSegment, 0L, 0);
-        SCHEMA_ATTRS_HANDLE.set(schemaSegment, 0L, schemaAttributes);
+        SCHEMA_ATTR0_NAME_HANDLE.set(schemaSegment, 0L, arena.allocateFrom("alias"));
+        SCHEMA_ATTR0_TYPE_HANDLE.set(schemaSegment, 0L, SCHEMA_ATTRIBUTE_STRING);
 
         return schemaSegment;
     }
