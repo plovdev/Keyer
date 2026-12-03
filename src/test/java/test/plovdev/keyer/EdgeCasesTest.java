@@ -2,7 +2,7 @@ package test.plovdev.keyer;
 
 import org.junit.jupiter.api.*;
 import org.plovdev.keyer.Keychain;
-import org.plovdev.keyer.utils.Platform;
+import org.plovdev.keyer.Platform;
 
 import java.util.Arrays;
 import java.util.UUID;

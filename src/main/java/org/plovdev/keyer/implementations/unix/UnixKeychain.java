@@ -13,7 +13,7 @@ import java.util.Set;
  * Provides access to the system keychain via libsecret.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.5
  */
 public class UnixKeychain implements Keychain {

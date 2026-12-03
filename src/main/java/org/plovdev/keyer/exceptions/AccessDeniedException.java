@@ -49,17 +49,4 @@ public class AccessDeniedException extends KeyerException {
     public AccessDeniedException(Throwable cause) {
         super(cause);
     }
-
-    /**
-     * Constructs a new AccessDeniedException with the specified detail message, cause,
-     * suppression control, and writable stack trace control.
-     *
-     * @param message            the detail message
-     * @param cause              the underlying cause
-     * @param enableSuppression  whether suppression is enabled
-     * @param writableStackTrace whether the stack trace is writable
-     */
-    public AccessDeniedException(String message, Throwable cause, boolean enableSuppression, boolean writableStackTrace) {
-        super(message, cause, enableSuppression, writableStackTrace);
-    }
 }

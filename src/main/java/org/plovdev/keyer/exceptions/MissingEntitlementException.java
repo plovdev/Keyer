@@ -41,17 +41,4 @@ public class MissingEntitlementException extends AccessDeniedException {
     public MissingEntitlementException(Throwable cause) {
         super(cause);
     }
-
-    /**
-     * Constructs a new MissingEntitlementException with the specified detail message, cause,
-     * suppression control, and writable stack trace control.
-     *
-     * @param message            the detail message
-     * @param cause              the underlying cause
-     * @param enableSuppression  whether suppression is enabled
-     * @param writableStackTrace whether the stack trace is writable
-     */
-    public MissingEntitlementException(String message, Throwable cause, boolean enableSuppression, boolean writableStackTrace) {
-        super(message, cause, enableSuppression, writableStackTrace);
-    }
 }

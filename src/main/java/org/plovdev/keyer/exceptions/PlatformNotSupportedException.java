@@ -1,6 +1,6 @@
 package org.plovdev.keyer.exceptions;
 
-import org.plovdev.keyer.utils.Platform;
+import org.plovdev.keyer.Platform;
 
 /**
  * Thrown when the current operating system has no Keyer backend.
@@ -61,21 +61,6 @@ public class PlatformNotSupportedException extends KeyerException {
     }
 
     /**
-     * Constructs a new PlatformNotSupportedException with the specified detail message, cause,
-     * suppression control, writable stack trace control, and platform.
-     *
-     * @param message            the detail message
-     * @param cause              the underlying cause
-     * @param enableSuppression  whether suppression is enabled
-     * @param writableStackTrace whether the stack trace is writable
-     * @param platform           the unsupported platform
-     */
-    public PlatformNotSupportedException(String message, Throwable cause, boolean enableSuppression, boolean writableStackTrace, Platform platform) {
-        super(message, cause, enableSuppression, writableStackTrace);
-        this.platform = platform;
-    }
-
-    /**
      * Constructs a new PlatformNotSupportedException with no detail message.
      */
     public PlatformNotSupportedException() {
@@ -107,19 +92,6 @@ public class PlatformNotSupportedException extends KeyerException {
      */
     public PlatformNotSupportedException(Throwable cause) {
         super(cause);
-    }
-
-    /**
-     * Constructs a new PlatformNotSupportedException with the specified detail message, cause,
-     * suppression control, and writable stack trace control.
-     *
-     * @param message            the detail message
-     * @param cause              the underlying cause
-     * @param enableSuppression  whether suppression is enabled
-     * @param writableStackTrace whether the stack trace is writable
-     */
-    public PlatformNotSupportedException(String message, Throwable cause, boolean enableSuppression, boolean writableStackTrace) {
-        super(message, cause, enableSuppression, writableStackTrace);
     }
 
     /**

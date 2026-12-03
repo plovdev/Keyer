@@ -27,7 +27,7 @@ import static org.plovdev.keyer.utils.NativeUtils.findFunction;
  * generic credentials via CredReadW/CredWriteW/CredDeleteW functions.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.0
  */
 public final class WindowsKeychainNative {

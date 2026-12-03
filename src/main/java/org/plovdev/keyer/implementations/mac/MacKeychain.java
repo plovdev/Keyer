@@ -13,7 +13,7 @@ import java.util.Set;
  * connecting the Java API to the Apple Security Framework.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.0
  */
 public class MacKeychain implements Keychain {

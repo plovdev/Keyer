@@ -15,8 +15,4 @@ public class AccountBlockedException extends AccessDeniedException {
     public AccountBlockedException(Throwable cause) {
         super(cause);
     }
-
-    public AccountBlockedException(String message, Throwable cause, boolean enableSuppression, boolean writableStackTrace) {
-        super(message, cause, enableSuppression, writableStackTrace);
-    }
 }

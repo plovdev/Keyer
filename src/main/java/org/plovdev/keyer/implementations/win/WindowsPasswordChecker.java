@@ -2,12 +2,11 @@ package org.plovdev.keyer.implementations.win;
 
 import org.plovdev.keyer.implementations.win.internal.WindowsPasswordCheckerImpl;
 import org.plovdev.keyer.utils.KeychainUtils;
-import org.plovdev.keyer.utils.Platform;
+import org.plovdev.keyer.Platform;
 
 public final class WindowsPasswordChecker {
     private WindowsPasswordChecker() {
     }
-
 
     public static boolean isPasswordInstalled() {
         checkOS();

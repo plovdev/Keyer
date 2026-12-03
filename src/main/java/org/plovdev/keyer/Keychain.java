@@ -5,7 +5,6 @@ import org.plovdev.keyer.exceptions.PlatformNotSupportedException;
 import org.plovdev.keyer.implementations.mac.MacKeychain;
 import org.plovdev.keyer.implementations.unix.UnixKeychain;
 import org.plovdev.keyer.implementations.win.WindowsKeychain;
-import org.plovdev.keyer.utils.Platform;
 
 import java.util.Set;
 
@@ -24,7 +23,7 @@ import java.util.Set;
  * native calls without external dependencies.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.0
  */
 public interface Keychain {

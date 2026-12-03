@@ -1,6 +1,7 @@
 package org.plovdev.keyer.implementations.unix.internal;
 
 import org.jspecify.annotations.NonNull;
+import org.plovdev.keyer.exceptions.KeyerException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,7 +43,7 @@ public final class SecretValue implements AutoCloseable {
                 valueSegment.fill((byte) 0);
             }
         } catch (Throwable e) {
-            throw new RuntimeException(e);
+            throw new KeyerException("Unable to create a new SecretValue", e);
         }
     }
 
@@ -59,11 +60,11 @@ public final class SecretValue implements AutoCloseable {
             this.value = readSecretValue(pointer);
             this.length = value.length;
         } catch (Throwable e) {
-            throw new RuntimeException(e);
+            throw new KeyerException("Unable to read SecretValue from ptr", e);
         }
     }
 
-    private static byte[] readSecretValue(MemorySegment secretPointer) {
+    private static byte[] readSecretValue(MemorySegment secretPointer) throws Throwable {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment lengthPtr = arena.allocate(ADDRESS);
             MemorySegment valuePtr = (MemorySegment) GET_SECRET_VALUE.invokeExact(secretPointer, lengthPtr);
@@ -77,8 +78,6 @@ public final class SecretValue implements AutoCloseable {
             }
 
             return bytes;
-        } catch (Throwable e) {
-            throw new RuntimeException(e);
         }
     }
 
@@ -103,7 +102,7 @@ public final class SecretValue implements AutoCloseable {
                 UNREF_SECRET_VALUE.invokeExact(pointer);
             }
         } catch (Throwable e) {
-            log.error("Unable to cleanup secret value: ", e);
+            log.error("Unable to cleanup SecretValue: ", e);
         }
     }
 }

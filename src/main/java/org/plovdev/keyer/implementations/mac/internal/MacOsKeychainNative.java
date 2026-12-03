@@ -27,7 +27,7 @@ import static org.plovdev.keyer.utils.NativeUtils.*;
  * CRUD operations on Generic Password items.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.0
  */
 public final class MacOsKeychainNative {

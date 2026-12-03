@@ -9,9 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import static java.lang.foreign.FunctionDescriptor.of;
-import static java.lang.foreign.FunctionDescriptor.ofVoid;
 import static java.lang.foreign.Linker.Option.firstVariadicArg;
-import static java.lang.foreign.SymbolLookup.libraryLookup;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BOOLEAN;
 import static org.plovdev.keyer.implementations.unix.internal.UnixNativeUtils.*;
@@ -34,7 +32,6 @@ public final class UnixKeychainNative {
     private static final MethodHandle SECRET_PASSWORD_LOOKUP_SYNC = findFunction(SECRET, LINKER, "secret_password_lookup_binary_sync", of(ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS), firstVariadicArg(3));
     private static final MethodHandle SECRET_PASSWORD_STORE_SYNC = findFunction(SECRET, LINKER, "secret_password_store_binary_sync", of(JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS), firstVariadicArg(5));
     private static final MethodHandle SECRET_PASSWORD_CLEAR_SYNC = findFunction(SECRET, LINKER, "secret_password_clear_sync", of(JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS), firstVariadicArg(3));
-    private static final MethodHandle G_FREE = findFunction(libraryLookup("libglib-2.0.so", ARENA), LINKER, "g_free", ofVoid(ADDRESS));
 
     /**
      * Private constructor to prevent instantiation.
@@ -82,35 +79,37 @@ public final class UnixKeychainNative {
         Objects.requireNonNull(alias);
 
         try (var arena = Arena.ofConfined()) {
-            MemorySegment schemaRef = createSchema(arena, appId);
             MemorySegment errorPtr = arena.allocate(ADDRESS);
             MemorySegment secureValuePtr = (MemorySegment) SECRET_PASSWORD_LOOKUP_SYNC.invokeExact(
-                    schemaRef,
+                    SchemaCacheManager.getSchemaFor(appId),
                     MemorySegment.NULL,
                     errorPtr,
-                    arena.allocateFrom("alias"),
+                    ALIAS_MEMORY_SEGMENT,
                     arena.allocateFrom(alias),
                     MemorySegment.NULL
             );
 
             MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
             if (errorSegment.address() != 0) {
-                GError error = readGError(errorSegment);
-                if (error.code() == NO_SUCH_OBJECT) {
-                    return null;
+                try (GError error = new GError(errorSegment)) {
+                    if (error.code() == NO_SUCH_OBJECT) {
+                        return null;
+                    }
+                    throwException(error);
                 }
-                throwException(error);
             }
 
             if (secureValuePtr.address() == 0) {
                 return null;
             }
-
             try (SecretValue value = new SecretValue(secureValuePtr)) {
+                log.debug("Password received successfully");
                 return Arrays.copyOf(value.getValue(), value.getLength());
             }
+        } catch (KeyerException e) {
+            throw e;
         } catch (Throwable t) {
-            throw new KeyerException("Error getting password", t);
+            throw new KeyerException("Unable to receive password", t);
         }
     }
 
@@ -159,28 +158,31 @@ public final class UnixKeychainNative {
 
         try (var arena = Arena.ofConfined();
              SecretValue secretValue = new SecretValue(newPassword)) {
-            MemorySegment schemaRef = createSchema(arena, appId);
             MemorySegment errorPtr = arena.allocate(ADDRESS);
 
             boolean success = (boolean) SECRET_PASSWORD_STORE_SYNC.invokeExact(
-                    schemaRef,
+                    SchemaCacheManager.getSchemaFor(appId),
                     MemorySegment.NULL,
                     formLabel(arena, appId, alias),
                     secretValue.getPointer(),
                     MemorySegment.NULL,
                     errorPtr,
-                    arena.allocateFrom("alias"),
+                    ALIAS_MEMORY_SEGMENT,
                     arena.allocateFrom(alias),
                     MemorySegment.NULL
             );
 
             MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
             if (errorSegment.address() != 0 || !success) {
-                throwException(readGError(errorSegment));
+                try (GError error = new GError(errorSegment)) {
+                    throwException(error);
+                }
             }
             log.debug("Password stored successfully");
+        } catch (KeyerException e) {
+            throw e;
         } catch (Throwable t) {
-            throw new KeyerException("Cannot set password", t);
+            throw new KeyerException("Unable to store password", t);
         }
     }
 
@@ -199,26 +201,29 @@ public final class UnixKeychainNative {
         Objects.requireNonNull(alias);
 
         try (var arena = Arena.ofConfined()) {
-            MemorySegment schemaRef = createSchema(arena, appId);
             MemorySegment errorPtr = arena.allocate(ADDRESS);
             boolean success = (boolean) SECRET_PASSWORD_CLEAR_SYNC.invokeExact(
-                    schemaRef,
+                    SchemaCacheManager.getSchemaFor(appId),
                     MemorySegment.NULL,
                     errorPtr,
-                    arena.allocateFrom("alias"),
+                    ALIAS_MEMORY_SEGMENT,
                     arena.allocateFrom(alias),
                     MemorySegment.NULL
             );
 
-            log.debug("Deleting success: {}", success);
             if (!success) {
                 MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
                 if (errorSegment.address() != 0) {
-                    throwException(readGError(errorSegment));
+                    try (GError error = new GError(errorSegment)) {
+                        throwException(error);
+                    }
                 }
             }
+            log.debug("Password deleted successfully");
+        } catch (KeyerException e) {
+            throw e;
         } catch (Throwable t) {
-            throw new KeyerException("Error deleting password", t);
+            throw new KeyerException("Unable to delete password", t);
         }
     }
 }

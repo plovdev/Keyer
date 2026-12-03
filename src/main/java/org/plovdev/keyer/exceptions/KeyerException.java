@@ -44,17 +44,4 @@ public class KeyerException extends RuntimeException {
     public KeyerException(Throwable cause) {
         super(cause);
     }
-
-    /**
-     * Constructs a new KeyerException with the specified detail message, cause,
-     * suppression control, and writable stack trace control.
-     *
-     * @param message            the detail message
-     * @param cause              the underlying cause
-     * @param enableSuppression  whether suppression is enabled
-     * @param writableStackTrace whether the stack trace is writable
-     */
-    public KeyerException(String message, Throwable cause, boolean enableSuppression, boolean writableStackTrace) {
-        super(message, cause, enableSuppression, writableStackTrace);
-    }
 }

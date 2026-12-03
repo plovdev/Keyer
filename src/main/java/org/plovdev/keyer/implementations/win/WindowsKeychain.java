@@ -14,7 +14,7 @@ import java.util.Set;
  * Stores generic credentials using the Windows Vault.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.0
  */
 public class WindowsKeychain implements Keychain {

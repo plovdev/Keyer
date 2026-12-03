@@ -12,7 +12,7 @@ import java.util.NoSuchElementException;
  * primarily focused on native function linking.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.0
  */
 public final class NativeUtils {
@@ -41,6 +41,9 @@ public final class NativeUtils {
         return layout.varHandle(MemoryLayout.PathElement.groupElement(name));
     }
 
+    public static @NonNull MethodHandle findFunction(@NonNull SymbolLookup lookup, String name, FunctionDescriptor desc, Linker.Option... options) {
+        return lookup.find(name).map(s -> LINKER.downcallHandle(s, desc, options)).orElseThrow(() -> new NoSuchElementException("Function not found: " + name));
+    }
     /**
      * Finds and links a native function by name.
      *
