@@ -1,17 +1,19 @@
 package org.plovdev.keyer.implementations.unix.internal;
 
 import org.jspecify.annotations.NonNull;
-import org.plovdev.keyer.Keychain;
 import org.plovdev.keyer.exceptions.AccessDeniedException;
 import org.plovdev.keyer.exceptions.KeyerException;
+import org.plovdev.keyer.utils.NativeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.lang.foreign.Arena;
-import java.lang.foreign.MemorySegment;
-import java.lang.foreign.SymbolLookup;
-import java.lang.foreign.ValueLayout;
-import java.util.NoSuchElementException;
+import java.lang.foreign.*;
+import java.lang.invoke.VarHandle;
+
+import static java.lang.foreign.MemoryLayout.paddingLayout;
+import static java.lang.foreign.MemoryLayout.sequenceLayout;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /**
  * Utility class for Unix native operations.
@@ -22,16 +24,34 @@ import java.util.NoSuchElementException;
  * This class cannot be instantiated.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.6
  */
 public final class UnixNativeUtils {
     private static final Logger log = LoggerFactory.getLogger(UnixNativeUtils.class);
-    private static final String BASE_SCHEMA_NAME = Keychain.class.getPackageName();
     private static final String[] POSSIBLE_LIBSECRET_PATHS = {"libsecret-1.so", "libsecret-1.so.0", "libsecret-1.so.0.0.0", "/usr/lib/libsecret-1.so", "/usr/lib/x86_64-linux-gnu/libsecret-1.so", "/usr/lib/x86_64-linux-gnu/libsecret-1.so.0", "/usr/lib/x86_64-linux-gnu/libsecret-1.so.0.0.0", "/usr/lib64/libsecret-1.so", "/usr/lib/aarch64-linux-gnu/libsecret-1.so"};
 
     static final Arena ARENA = Arena.ofShared();
     static final SymbolLookup SECRET = UnixNativeUtils.loadLibrary();
+
+    private static final StructLayout SECRET_SCHEMA_ATTR = MemoryLayout.structLayout(
+            ADDRESS.withName("name"),
+            JAVA_INT.withName("type")
+    );
+    private static final SequenceLayout SECRET_SCHEMA_ATTRS = sequenceLayout(32, SECRET_SCHEMA_ATTR);
+    private static final StructLayout SECRET_SCHEMA = MemoryLayout.structLayout(
+            ADDRESS.withName("name"),
+            JAVA_INT.withName("flags"),
+            SECRET_SCHEMA_ATTRS.withName("attributes"),
+            paddingLayout(64)
+    );
+    private static final VarHandle SCHEMA_NAME_HANDLE = NativeUtils.createVarHandle(SECRET_SCHEMA, "name");
+    private static final VarHandle SCHEMA_FLAGS_HANDLE = NativeUtils.createVarHandle(SECRET_SCHEMA, "flags");
+    private static final VarHandle SCHEMA_ATTRS_HANDLE = NativeUtils.createVarHandle(SECRET_SCHEMA, "attributes");
+    private static final VarHandle SCHEMA_ATTR_NAME_HANDLE = NativeUtils.createVarHandle(SECRET_SCHEMA_ATTR, "name");
+    private static final VarHandle SCHEMA_ATTR_TYPE_HANDLE = NativeUtils.createVarHandle(SECRET_SCHEMA_ATTR, "type");
+
+    private static final int SCHEMA_ATTRIBUTE_STRING = 0;
 
     //====ERROR CODES====\\
     // private static final int SECRET_ERROR_PROTOCOL = 1;
@@ -64,7 +84,7 @@ public final class UnixNativeUtils {
                 lookup = SymbolLookup.libraryLookup(path, UnixNativeUtils.ARENA);
                 break;
             } catch (Exception e) {
-                log.error("Failed to load libsecret from {}:", path, e);
+                log.debug("Failed to load libsecret from {}:", path, e);
             }
         }
         if (lookup == null) {
@@ -74,53 +94,26 @@ public final class UnixNativeUtils {
         return lookup;
     }
 
-    /**
-     * Determines unique schema name for the secret service.
-     * <p>
-     * Uses {@code sun.java.command} system property to extract the main class package.
-     * Format: {@code org.plovdev.keyer.{mainClassPackage}}
-     * <p>
-     * Example: main class {@code com.myapp.Main} → {@code org.plovdev.keyer.com.myapp}
-     *
-     * @return schema name for libsecret
-     */
-    static @NonNull String determineSchemaName() {
-        String mainClass = System.getProperty("sun.java.command");
-        if (mainClass != null && !mainClass.isEmpty()) {
-            mainClass = mainClass.split(" ")[0];
-            int lastDot = mainClass.lastIndexOf('.');
-            String packageName = lastDot > 0 ? mainClass.substring(0, lastDot) : mainClass;
-            return BASE_SCHEMA_NAME + "." + packageName;
-        }
-        return BASE_SCHEMA_NAME;
-    }
-
-    /**
-     * Reads GLib error message from GError structure.
-     *
-     * @param errorPtr pointer to GError
-     * @return error message string
-     */
-    static String readGError(@NonNull MemorySegment errorPtr) {
+    static @NonNull GError readGError(@NonNull MemorySegment errorPtr) {
+        String message = "Unknown GLib error";
         MemorySegment messagePtr = errorPtr.get(ValueLayout.ADDRESS, 0);
         if (messagePtr.address() != 0) {
-            return messagePtr.getString(0);
+            message = messagePtr.getString(0);
         }
-        return "Unknown GLib error";
+        return new GError(message, errorPtr.get(ValueLayout.JAVA_INT, 8));
     }
 
-    /**
-     * Extracts error code from GError structure.
-     *
-     * @param errorPtr pointer to GError
-     * @return error code, or -1 if extraction fails
-     */
-    static int getGErrorCode(MemorySegment errorPtr) {
-        try {
-            return errorPtr.get(ValueLayout.JAVA_INT, 8);
-        } catch (Exception e) {
-            return -1;
-        }
+    static MemorySegment createSchema(@NonNull Arena arena, String appId) {
+        MemorySegment schemaAttributes = arena.allocate(SECRET_SCHEMA_ATTRS, 1);
+        SCHEMA_ATTR_NAME_HANDLE.set(schemaAttributes, 0L, arena.allocateFrom(appId));
+        SCHEMA_ATTR_TYPE_HANDLE.set(schemaAttributes, 0L, SCHEMA_ATTRIBUTE_STRING);
+
+        MemorySegment schemaSegment = arena.allocate(SECRET_SCHEMA);
+        SCHEMA_NAME_HANDLE.set(schemaSegment, 0L, arena.allocateFrom("alias"));
+        SCHEMA_FLAGS_HANDLE.set(schemaSegment, 0L, 0);
+        SCHEMA_ATTRS_HANDLE.set(schemaSegment, 0L, schemaAttributes);
+
+        return schemaSegment;
     }
 
     /**
@@ -135,23 +128,14 @@ public final class UnixNativeUtils {
         return arena.allocateFrom(String.format("%s - %s", app, alias));
     }
 
-    /**
-     * Throws appropriate exception based on GLib error code.
-     *
-     * @param str    error message
-     * @param status GLib error code
-     * @throws NoSuchElementException if status is NO_SUCH_OBJECT
-     * @throws AccessDeniedException  if status is SECRET_IS_LOCKED
-     * @throws KeyerException         for all other errors
-     */
-    static void throwException(String str, int status) {
-        switch (status) {
+    static void throwException(@NonNull GError error) {
+        switch (error.code()) {
             case NO_SUCH_OBJECT:
-                throw new NoSuchElementException(str);
+                break;
             case SECRET_IS_LOCKED:
-                throw new AccessDeniedException(str);
+                throw new AccessDeniedException(error.msg());
             default:
-                throw new KeyerException(String.format("Failed to get password (Message: %s, Code: %d)", str, status));
+                throw new KeyerException(String.format("Failed to get password (Message: %s, Code: %d)", error.msg(), error.code()));
         }
     }
 }

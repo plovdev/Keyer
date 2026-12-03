@@ -37,7 +37,7 @@ public final class NativeUtils {
      * @param name   the name of the field
      * @return a {@link VarHandle} for the specified field
      */
-    public static @NonNull VarHandle findVarHandle(@NonNull StructLayout layout, @NonNull String name) {
+    public static @NonNull VarHandle createVarHandle(@NonNull StructLayout layout, @NonNull String name) {
         return layout.varHandle(MemoryLayout.PathElement.groupElement(name));
     }
 

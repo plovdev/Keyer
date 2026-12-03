@@ -1,5 +1,6 @@
 package org.plovdev.keyer.implementations.unix.internal;
 
+import module java.base;
 import org.jspecify.annotations.Nullable;
 import org.plovdev.keyer.exceptions.AccessDeniedException;
 import org.plovdev.keyer.exceptions.KeyerException;
@@ -7,11 +8,12 @@ import org.plovdev.keyer.utils.CharactersUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.lang.foreign.*;
-import java.lang.invoke.MethodHandle;
-import java.util.Arrays;
-import java.util.Objects;
-
+import static java.lang.foreign.FunctionDescriptor.of;
+import static java.lang.foreign.FunctionDescriptor.ofVoid;
+import static java.lang.foreign.Linker.Option.firstVariadicArg;
+import static java.lang.foreign.SymbolLookup.libraryLookup;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BOOLEAN;
 import static org.plovdev.keyer.implementations.unix.internal.UnixNativeUtils.*;
 import static org.plovdev.keyer.utils.NativeUtils.LINKER;
 import static org.plovdev.keyer.utils.NativeUtils.findFunction;
@@ -22,33 +24,17 @@ import static org.plovdev.keyer.utils.NativeUtils.findFunction;
  * Provides low-level access to Libsecret.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.5
  */
 public final class UnixKeychainNative {
     private static final Logger log = LoggerFactory.getLogger(UnixKeychainNative.class);
-    private static final String SCHEMA_NAME = UnixNativeUtils.determineSchemaName();
 
     // Function descriptors for libsecret API
-    private static final MethodHandle SECRET_PASSWORD_LOOKUP_SYNC = findFunction(SECRET, LINKER, "secret_password_lookup_sync", FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-    private static final MethodHandle SECRET_PASSWORD_STORE_SYNC = findFunction(SECRET, LINKER, "secret_password_store_sync", FunctionDescriptor.of(ValueLayout.JAVA_BOOLEAN, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-    private static final MethodHandle SECRET_PASSWORD_CLEAR_SYNC = findFunction(SECRET, LINKER, "secret_password_clear_sync", FunctionDescriptor.of(ValueLayout.JAVA_BOOLEAN, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-    private static final MethodHandle SECRET_SCHEMA_NEW = findFunction(SECRET, LINKER, "secret_schema_new", FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
-    private static final MethodHandle G_FREE = findFunction(SymbolLookup.libraryLookup("libglib-2.0.so", ARENA), LINKER, "g_free", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
-
-    private static final MemorySegment schemaRef;
-
-    /*
-    Initializes the libsecret schema reference used by all operations.
-    The schema is created once for the current application.
-    */
-    static {
-        try {
-            schemaRef = (MemorySegment) SECRET_SCHEMA_NEW.invokeExact(ARENA.allocateFrom(SCHEMA_NAME), 0, MemorySegment.NULL);
-        } catch (Throwable e) {
-            throw new RuntimeException(e);
-        }
-    }
+    private static final MethodHandle SECRET_PASSWORD_LOOKUP_SYNC = findFunction(SECRET, LINKER, "secret_password_lookup_binary_sync", of(ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS), firstVariadicArg(3));
+    private static final MethodHandle SECRET_PASSWORD_STORE_SYNC = findFunction(SECRET, LINKER, "secret_password_store_binary_sync", of(JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS), firstVariadicArg(5));
+    private static final MethodHandle SECRET_PASSWORD_CLEAR_SYNC = findFunction(SECRET, LINKER, "secret_password_clear_sync", of(JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS));
+    private static final MethodHandle G_FREE = findFunction(libraryLookup("libglib-2.0.so", ARENA), LINKER, "g_free", ofVoid(ADDRESS));
 
     /**
      * Private constructor to prevent instantiation.
@@ -86,54 +72,42 @@ public final class UnixKeychainNative {
     /**
      * Retrieves a password as a byte array directly from the Keychain.
      *
-     * @param app   the service name
+     * @param appId the service name
      * @param alias the account name
      * @return password as byte array, or {@code null} if not found
      * @throws KeyerException if a native call fails
      */
-    public static synchronized byte @Nullable [] getRawPassword(String app, String alias) {
-        Objects.requireNonNull(app);
+    public static synchronized byte @Nullable [] getRawPassword(String appId, String alias) {
+        Objects.requireNonNull(appId);
         Objects.requireNonNull(alias);
 
         try (var arena = Arena.ofConfined()) {
-            MemorySegment errorPtr = arena.allocate(ValueLayout.ADDRESS);
-            MemorySegment passwordSegment = (MemorySegment) SECRET_PASSWORD_LOOKUP_SYNC.invokeExact(
+            MemorySegment schemaRef = createSchema(arena, appId);
+            MemorySegment errorPtr = arena.allocate(ADDRESS);
+            MemorySegment secureValuePtr = (MemorySegment) SECRET_PASSWORD_LOOKUP_SYNC.invokeExact(
                     schemaRef,
                     MemorySegment.NULL,
                     errorPtr,
-                    arena.allocateFrom("service"),
-                    arena.allocateFrom(app),
-                    arena.allocateFrom("account"),
+                    arena.allocateFrom("alias"),
                     arena.allocateFrom(alias),
                     MemorySegment.NULL
             );
 
-            MemorySegment errorSegment = errorPtr.get(ValueLayout.ADDRESS, 0);
+            MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
             if (errorSegment.address() != 0) {
-                String errorMessage = readGError(errorSegment);
-                int errorCode = getGErrorCode(errorSegment);
-                if (errorCode == NO_SUCH_OBJECT) {
+                GError error = readGError(errorSegment);
+                if (error.code() == NO_SUCH_OBJECT) {
                     return null;
                 }
-                throwException(errorMessage, errorCode);
+                throwException(error);
             }
 
-            if (passwordSegment.address() == 0) {
+            if (secureValuePtr.address() == 0) {
                 return null;
             }
 
-            long size = 0;
-            while (passwordSegment.get(ValueLayout.JAVA_BYTE, size) != 0) {
-                size++;
-            }
-            MemorySegment readable = passwordSegment.reinterpret(size);
-            try {
-                byte[] rawBytes = new byte[(int) size];
-                MemorySegment.copy(readable, ValueLayout.JAVA_BYTE, 0, rawBytes, 0, (int) size);
-                return rawBytes;
-            } finally {
-                readable.fill((byte) 0);
-                G_FREE.invokeExact(passwordSegment);
+            try (SecretValue value = new SecretValue(secureValuePtr)) {
+                return value.getValue();
             }
         } catch (Throwable t) {
             throw new KeyerException("Error getting password", t);
@@ -172,40 +146,37 @@ public final class UnixKeychainNative {
      * it will be overwritten. The password is stored with a descriptive
      * label in the format {@code "service - account"}.
      *
-     * @param app         the service name.
+     * @param appId       the service name.
      * @param alias       the account name.
      * @param newPassword the password as byte array.
      * @throws KeyerException        if the operation fails.
      * @throws AccessDeniedException if the secret service is locked.
      */
-    public static synchronized void setPassword(String app, String alias, byte[] newPassword) {
-        Objects.requireNonNull(app);
+    public static synchronized void setPassword(String appId, String alias, byte[] newPassword) {
+        Objects.requireNonNull(appId);
         Objects.requireNonNull(alias);
         Objects.requireNonNull(newPassword);
 
-        try (var arena = Arena.ofConfined()) {
-            MemorySegment errorPtr = arena.allocate(ValueLayout.ADDRESS);
-            MemorySegment passwordSegment = arena.allocateFrom(ValueLayout.JAVA_BYTE, newPassword);
+        try (var arena = Arena.ofConfined();
+             SecretValue secretValue = new SecretValue(newPassword)) {
+            MemorySegment schemaRef = createSchema(arena, appId);
+            MemorySegment errorPtr = arena.allocate(ADDRESS);
 
             boolean success = (boolean) SECRET_PASSWORD_STORE_SYNC.invokeExact(
                     schemaRef,
                     MemorySegment.NULL,
-                    formLabel(arena, app, alias),
-                    passwordSegment,
+                    formLabel(arena, appId, alias),
+                    secretValue.getPointer(),
                     MemorySegment.NULL,
                     errorPtr,
-                    arena.allocateFrom("service"),
-                    arena.allocateFrom(app),
-                    arena.allocateFrom("account"),
+                    arena.allocateFrom("alias"),
                     arena.allocateFrom(alias),
                     MemorySegment.NULL
             );
 
-            MemorySegment errorSegment = errorPtr.get(ValueLayout.ADDRESS, 0);
+            MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
             if (errorSegment.address() != 0 || !success) {
-                String errorMsg = readGError(errorSegment);
-                int errorCode = getGErrorCode(errorSegment);
-                throwException(errorMsg, errorCode);
+                throwException(readGError(errorSegment));
             }
             log.debug("Password stored successfully");
         } catch (Throwable t) {
@@ -218,37 +189,32 @@ public final class UnixKeychainNative {
      * <p>
      * If the password does not exist, the operation succeeds silently.
      *
-     * @param app   the service name
+     * @param appId the service name
      * @param alias the account name
      * @throws KeyerException        if the operation fails.
      * @throws AccessDeniedException if the secret service is locked.
      */
-    public static synchronized void deletePassword(String app, String alias) {
-        Objects.requireNonNull(app);
+    public static synchronized void deletePassword(String appId, String alias) {
+        Objects.requireNonNull(appId);
         Objects.requireNonNull(alias);
 
         try (var arena = Arena.ofConfined()) {
-            MemorySegment errorPtr = arena.allocate(ValueLayout.ADDRESS);
+            MemorySegment schemaRef = createSchema(arena, appId);
+            MemorySegment errorPtr = arena.allocate(ADDRESS);
             boolean success = (boolean) SECRET_PASSWORD_CLEAR_SYNC.invokeExact(
                     schemaRef,
                     MemorySegment.NULL,
                     errorPtr,
-                    arena.allocateFrom("service"),
-                    arena.allocateFrom(app),
-                    arena.allocateFrom("account"),
+                    arena.allocateFrom("alias"),
                     arena.allocateFrom(alias),
                     MemorySegment.NULL
             );
 
             log.debug("Deleting success: {}", success);
-
             if (!success) {
-                MemorySegment errorSegment = errorPtr.get(ValueLayout.ADDRESS, 0);
+                MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
                 if (errorSegment.address() != 0) {
-                    String errorMsg = readGError(errorSegment);
-                    int errorCode = getGErrorCode(errorSegment);
-                    if (errorCode == NO_SUCH_OBJECT) return;
-                    throwException(errorMsg, errorCode);
+                    throwException(readGError(errorSegment));
                 }
             }
         } catch (Throwable t) {

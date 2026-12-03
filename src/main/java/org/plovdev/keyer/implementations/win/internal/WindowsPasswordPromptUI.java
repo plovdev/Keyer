@@ -69,11 +69,11 @@ public final class WindowsPasswordPromptUI {
 
     private static final MemorySegment CREDUI_INFO_SEGMENT = SHARED_UI_ARENA.allocate(CREDUI_INFO_STRUCT);
 
-    private static final VarHandle CB_SIZE = findVarHandle(CREDUI_INFO_STRUCT, "cbSize");
-    private static final VarHandle HWND_PARENT = findVarHandle(CREDUI_INFO_STRUCT, "hwndParent");
-    private static final VarHandle PSZ_MESSAGE = findVarHandle(CREDUI_INFO_STRUCT, "pszMessageText");
-    private static final VarHandle PSZ_CAPTION = findVarHandle(CREDUI_INFO_STRUCT, "pszCaptionText");
-    private static final VarHandle HBM_BANNER = findVarHandle(CREDUI_INFO_STRUCT, "hbmBanner");
+    private static final VarHandle CB_SIZE = createVarHandle(CREDUI_INFO_STRUCT, "cbSize");
+    private static final VarHandle HWND_PARENT = createVarHandle(CREDUI_INFO_STRUCT, "hwndParent");
+    private static final VarHandle PSZ_MESSAGE = createVarHandle(CREDUI_INFO_STRUCT, "pszMessageText");
+    private static final VarHandle PSZ_CAPTION = createVarHandle(CREDUI_INFO_STRUCT, "pszCaptionText");
+    private static final VarHandle HBM_BANNER = createVarHandle(CREDUI_INFO_STRUCT, "hbmBanner");
 
     /*
       Initializes the static {@code CREDUI_INFO} structure.

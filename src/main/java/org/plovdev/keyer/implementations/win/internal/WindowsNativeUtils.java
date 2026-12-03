@@ -37,7 +37,7 @@ public final class WindowsNativeUtils {
 
     static final Linker.Option GET_LAST_ERROR_OPTION = Linker.Option.captureCallState("GetLastError");
     static final StructLayout CAPTURED_STATE_LAYOUT = Linker.Option.captureStateLayout();
-    static final VarHandle CAPTURED_LAST_ERROR = findVarHandle(CAPTURED_STATE_LAYOUT, "GetLastError");
+    static final VarHandle CAPTURED_LAST_ERROR = createVarHandle(CAPTURED_STATE_LAYOUT, "GetLastError");
 
     //====ERROR CODES====\\
     static final int NOT_FOUND = 1168;
