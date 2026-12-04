@@ -59,6 +59,10 @@ public final class NativeUtils {
         return lookup.find(name).map(s -> linker.downcallHandle(s, desc, options)).orElseThrow(() -> new NoSuchElementException("Function not found: " + name));
     }
 
+    public static boolean isMemorySegmentEmpty(@NonNull MemorySegment segment) {
+        return segment.equals(MemorySegment.NULL) || segment.address() == 0;
+    }
+
     /**
      * Finds a native constant by name.
      *

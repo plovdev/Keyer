@@ -93,9 +93,14 @@ public final class SecretValue implements AutoCloseable {
         return length;
     }
 
+    public void ereasePassword() {
+        if (value != null) {
+            Arrays.fill(value, (byte) 0);
+        }
+    }
+
     @Override
     public void close() {
-        Arrays.fill(value, (byte) 0);
         length = 0;
         try {
             if (pointer != null && !pointer.equals(MemorySegment.NULL)) {

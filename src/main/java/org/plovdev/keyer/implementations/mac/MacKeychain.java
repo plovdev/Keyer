@@ -82,11 +82,11 @@ public class MacKeychain implements Keychain {
 
     @Override
     public Set<String> aliases() {
-        return Set.of();
+        return MacOsKeychainNative.getAllAliases(appId);
     }
 
     @Override
     public void deleteAll() {
-
+        MacOsKeychainNative.deleteAll(appId);
     }
 }

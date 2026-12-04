@@ -6,5 +6,7 @@ target
 *.iml
 *.ipr
 
+example/src/main/java/example/plovdev/keyer/Test.java
+
 ### Mac OS ###
 .DS_Store
