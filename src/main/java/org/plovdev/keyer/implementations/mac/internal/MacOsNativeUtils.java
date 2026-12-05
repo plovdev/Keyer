@@ -171,8 +171,10 @@ public final class MacOsNativeUtils {
     static void executeClear(MemorySegment @NonNull ... toClear) {
         for (MemorySegment segment : toClear) {
             try {
-                if (!segment.equals(MemorySegment.NULL) && segment.address() != 0) {
-                    CF_RELEASE.invokeExact(segment);
+                if (segment != null) {
+                    if (!segment.equals(MemorySegment.NULL) && segment.address() != 0) {
+                        CF_RELEASE.invokeExact(segment);
+                    }
                 }
             } catch (Throwable e) {
                 log.error("Error clear objects: ", e);

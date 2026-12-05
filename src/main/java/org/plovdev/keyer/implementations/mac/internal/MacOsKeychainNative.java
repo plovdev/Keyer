@@ -271,13 +271,11 @@ public final class MacOsKeychainNative {
 
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment appIdStr = createCFString(arena, appId);
-            try {
-                MemorySegment aliasStr = createCFString(arena, alias);
-                deletePassword(arena, appIdStr, aliasStr);
-                log.debug("Password for {} deleted successfully", alias);
-            } finally {
-                executeClear(appIdStr);
-            }
+            MemorySegment aliasStr = createCFString(arena, alias);
+
+            int status = deletePassword(arena, appIdStr, aliasStr);
+            throwException(status);
+            log.debug("Password for {} deleted successfully", alias);
         } catch (KeyerException e) {
             throw e;
         } catch (Throwable t) {
@@ -292,12 +290,21 @@ public final class MacOsKeychainNative {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment cfArray = prepareCFArray(arena, appId);
             try {
-                for (MemorySegment aliasSegment : getAllAliasesSegments(arena, cfArray)) {
-                    String alias = readCFString(arena, aliasSegment);
+                if (isMemorySegmentEmpty(cfArray)) {
+                    log.debug("Aliases not found in specified appId");
+                    return aliases;
+                }
+
+                long cfItemsCount = (long) CF_ARRAY_GET_COUNT.invokeExact(cfArray);
+                for (long l = 0; l < cfItemsCount; l++) {
+                    MemorySegment cfDict = (MemorySegment) CF_ARRAY_GET_AT_INDEX.invokeExact(cfArray, l);
+                    MemorySegment cfAlais = (MemorySegment) CF_DICT_GET_VALUE.invokeExact(cfDict, ATTR_ACCOUNT);
+                    String alias = readCFString(arena, cfAlais);
                     if (alias != null) {
                         aliases.add(alias);
                     }
                 }
+
                 if (!aliases.isEmpty()) {
                     log.debug("Collected {} aliases from {}", aliases.size(), appId);
                 }
@@ -318,18 +325,10 @@ public final class MacOsKeychainNative {
 
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment appIdStr = createCFString(arena, appId);
-            MemorySegment cfArray = prepareCFArray(arena, appId);
-            try {
-                Set<MemorySegment> aliasesSegments = getAllAliasesSegments(arena, cfArray);
-                for (MemorySegment aliasSegment : aliasesSegments) {
-                    deletePassword(arena, appIdStr, aliasSegment);
-                }
-                if (!aliasesSegments.isEmpty()) {
-                    log.debug("All passwords in {} were deleted", appId);
-                }
-            } finally {
-                executeClear(appIdStr, cfArray);
-            }
+            int status = deletePassword(arena, appIdStr, null);
+
+            throwException(status);
+            log.debug("All passwords in {} were deleted", appId);
         } catch (KeyerException e) {
             throw e;
         } catch (Throwable t) {
@@ -337,33 +336,21 @@ public final class MacOsKeychainNative {
         }
     }
 
-    private static void deletePassword(Arena arena, MemorySegment appId, MemorySegment alias) throws Throwable {
+    private static int deletePassword(Arena arena, MemorySegment appId, MemorySegment alias) throws Throwable {
         MemorySegment[] keys = {CLASS, ATTR_SERVICE, ATTR_ACCOUNT};
         MemorySegment[] vals = {CLASS_GENERIC_PASSWORD, appId, alias};
+
+        if (alias == null) {
+            keys[2] = SEC_MATCH_LIMIT;
+            vals[2] = MATCH_LIMIT_ALL;
+        }
+
         MemorySegment queryDict = createDict(arena, keys, vals);
         try {
-            int status = (int) DELETE_PASSWORD.invokeExact(queryDict);
-            throwException(status);
+            return (int) DELETE_PASSWORD.invokeExact(queryDict);
         } finally {
-            executeClear(alias, queryDict);
+            executeClear(alias, appId, queryDict);
         }
-    }
-
-    private static @NonNull Set<MemorySegment> getAllAliasesSegments(Arena arena, MemorySegment cfArray) throws Throwable {
-        Set<MemorySegment> aliasesSegments = new HashSet<>();
-        if (isMemorySegmentEmpty(cfArray)) {
-            log.debug("Aliases not found in specified appId");
-            return aliasesSegments;
-        }
-
-        long cfItemsCount = (long) CF_ARRAY_GET_COUNT.invokeExact(cfArray);
-        for (long l = 0; l < cfItemsCount; l++) {
-            MemorySegment cfDict = (MemorySegment) CF_ARRAY_GET_AT_INDEX.invokeExact(cfArray, l);
-            MemorySegment cfAlais = (MemorySegment) CF_DICT_GET_VALUE.invokeExact(cfDict, ATTR_ACCOUNT);
-            aliasesSegments.add(cfAlais);
-        }
-
-        return aliasesSegments;
     }
 
     private static MemorySegment prepareCFArray(Arena arena, String appId) throws Throwable {
