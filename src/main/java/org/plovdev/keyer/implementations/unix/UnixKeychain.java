@@ -84,11 +84,11 @@ public class UnixKeychain implements Keychain {
 
     @Override
     public Set<String> aliases() {
-        return Set.of();
+        return UnixKeychainNative.getAllAliases(appId);
     }
 
     @Override
     public void deleteAll() {
-
+        UnixKeychainNative.deleteAll(appId);
     }
 }
