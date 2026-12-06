@@ -38,6 +38,7 @@ public final class UnixKeychainNative {
     private static final MethodHandle SEARCH_SYNC = findFunction(SECRET, "secret_password_search_sync", of(ADDRESS, ADDRESS, JAVA_INT, ADDRESS, ADDRESS, ADDRESS), firstVariadicArg(4));
     private static final MethodHandle STORE_SYNC = findFunction(SECRET, "secret_password_store_binary_sync", of(JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS), firstVariadicArg(5));
     private static final MethodHandle CLEAR_SYNC = findFunction(SECRET, "secret_password_clear_sync", of(JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS), firstVariadicArg(3));
+    private static final MethodHandle CLEAR_ALL_SYNC = findFunction(SECRET, "secret_password_clear_sync", of(JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS, ADDRESS), firstVariadicArg(3));
 
     private static final int SECRET_SEARCH_ALL = 2;
 
@@ -204,30 +205,12 @@ public final class UnixKeychainNative {
      * @throws KeyerException        if the operation fails.
      * @throws AccessDeniedException if the secret service is locked.
      */
-    public static synchronized void deletePassword(String appId, String alias) {
+    public static void deletePassword(String appId, String alias) {
         Objects.requireNonNull(appId);
         Objects.requireNonNull(alias);
 
         try (var arena = Arena.ofConfined()) {
-            MemorySegment errorPtr = arena.allocate(ADDRESS);
-            boolean success = (boolean) CLEAR_SYNC.invokeExact(
-                    getSchemaFor(appId),
-                    NULL,
-                    errorPtr,
-                    ALIAS_MEMORY_SEGMENT,
-                    arena.allocateFrom(alias),
-                    NULL
-            );
-
-            if (!success) {
-                MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
-                if (NativeUtils.isMemorySegmentEmpty(errorSegment)) {
-                    try (GError error = new GError(errorSegment)) {
-                        throwException(error);
-                    }
-                }
-            }
-            log.debug("Password deleted successfully");
+            deletePassword(errorPtr -> (boolean) CLEAR_SYNC.invokeExact(getSchemaFor(appId), NULL, errorPtr, ALIAS_MEMORY_SEGMENT, arena.allocateFrom(alias), NULL));
         } catch (KeyerException e) {
             throw e;
         } catch (Throwable t) {
@@ -235,7 +218,36 @@ public final class UnixKeychainNative {
         }
     }
 
-    public static @NonNull Set<String> getAllAliases(String appId) {
+    public static void deleteAll(String appId) {
+        Objects.requireNonNull(appId);
+
+        try {
+            deletePassword(errorPtr -> (boolean) CLEAR_ALL_SYNC.invokeExact(getSchemaFor(appId), NULL, errorPtr, NULL));
+        } catch (KeyerException e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new KeyerException("Unable to delete password", t);
+        }
+    }
+
+    private static synchronized void deletePassword(@NonNull DeleteAction invokeDelete) throws Throwable {
+        try (var arena = Arena.ofConfined()) {
+            MemorySegment errorPtr = arena.allocate(ADDRESS);
+            boolean success = invokeDelete.invoke(errorPtr);
+
+            if (!success) {
+                MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
+                if (!NativeUtils.isMemorySegmentEmpty(errorSegment)) {
+                    try (GError error = new GError(errorSegment)) {
+                        throwException(error);
+                    }
+                }
+            }
+            log.debug("Password deleted successfully");
+        }
+    }
+
+    public static synchronized @NonNull Set<String> getAllAliases(String appId) {
         Objects.requireNonNull(appId);
         Set<String> aliases = new HashSet<>();
 
@@ -263,5 +275,10 @@ public final class UnixKeychainNative {
         }
 
         return aliases;
+    }
+
+    @FunctionalInterface
+    private interface DeleteAction {
+        boolean invoke(MemorySegment errorPtr) throws Throwable;
     }
 }
