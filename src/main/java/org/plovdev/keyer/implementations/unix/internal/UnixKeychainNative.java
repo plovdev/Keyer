@@ -1,19 +1,24 @@
 package org.plovdev.keyer.implementations.unix.internal;
 
 import module java.base;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.plovdev.keyer.exceptions.AccessDeniedException;
 import org.plovdev.keyer.exceptions.KeyerException;
+import org.plovdev.keyer.implementations.unix.internal.structs.GError;
+import org.plovdev.keyer.implementations.unix.internal.structs.GList;
+import org.plovdev.keyer.implementations.unix.internal.structs.SecretValue;
 import org.plovdev.keyer.utils.CharactersUtils;
+import org.plovdev.keyer.utils.NativeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import static java.lang.foreign.FunctionDescriptor.of;
 import static java.lang.foreign.Linker.Option.firstVariadicArg;
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_BOOLEAN;
+import static java.lang.foreign.MemorySegment.NULL;
+import static java.lang.foreign.ValueLayout.*;
+import static org.plovdev.keyer.implementations.unix.internal.SchemaCacheManager.getSchemaFor;
 import static org.plovdev.keyer.implementations.unix.internal.UnixNativeUtils.*;
-import static org.plovdev.keyer.utils.NativeUtils.LINKER;
 import static org.plovdev.keyer.utils.NativeUtils.findFunction;
 
 /**
@@ -29,9 +34,12 @@ public final class UnixKeychainNative {
     private static final Logger log = LoggerFactory.getLogger(UnixKeychainNative.class);
 
     // Function descriptors for libsecret API
-    private static final MethodHandle SECRET_PASSWORD_LOOKUP_SYNC = findFunction(SECRET, LINKER, "secret_password_lookup_binary_sync", of(ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS), firstVariadicArg(3));
-    private static final MethodHandle SECRET_PASSWORD_STORE_SYNC = findFunction(SECRET, LINKER, "secret_password_store_binary_sync", of(JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS), firstVariadicArg(5));
-    private static final MethodHandle SECRET_PASSWORD_CLEAR_SYNC = findFunction(SECRET, LINKER, "secret_password_clear_sync", of(JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS), firstVariadicArg(3));
+    private static final MethodHandle LOOKUP_SYNC = findFunction(SECRET, "secret_password_lookup_binary_sync", of(ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS), firstVariadicArg(3));
+    private static final MethodHandle SEARCH_SYNC = findFunction(SECRET, "secret_password_search_sync", of(ADDRESS, ADDRESS, JAVA_INT, ADDRESS, ADDRESS, ADDRESS), firstVariadicArg(4));
+    private static final MethodHandle STORE_SYNC = findFunction(SECRET, "secret_password_store_binary_sync", of(JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS), firstVariadicArg(5));
+    private static final MethodHandle CLEAR_SYNC = findFunction(SECRET, "secret_password_clear_sync", of(JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS), firstVariadicArg(3));
+
+    private static final int SECRET_SEARCH_ALL = 2;
 
     /**
      * Private constructor to prevent instantiation.
@@ -80,13 +88,13 @@ public final class UnixKeychainNative {
 
         try (var arena = Arena.ofConfined()) {
             MemorySegment errorPtr = arena.allocate(ADDRESS);
-            MemorySegment secureValuePtr = (MemorySegment) SECRET_PASSWORD_LOOKUP_SYNC.invokeExact(
-                    SchemaCacheManager.getSchemaFor(appId),
-                    MemorySegment.NULL,
+            MemorySegment secureValuePtr = (MemorySegment) LOOKUP_SYNC.invokeExact(
+                    getSchemaFor(appId),
+                    NULL,
                     errorPtr,
                     ALIAS_MEMORY_SEGMENT,
                     arena.allocateFrom(alias),
-                    MemorySegment.NULL
+                    NULL
             );
 
             MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
@@ -160,16 +168,16 @@ public final class UnixKeychainNative {
              SecretValue secretValue = new SecretValue(newPassword)) {
             MemorySegment errorPtr = arena.allocate(ADDRESS);
 
-            boolean success = (boolean) SECRET_PASSWORD_STORE_SYNC.invokeExact(
-                    SchemaCacheManager.getSchemaFor(appId),
-                    MemorySegment.NULL,
+            boolean success = (boolean) STORE_SYNC.invokeExact(
+                    getSchemaFor(appId),
+                    NULL,
                     formLabel(arena, appId, alias),
                     secretValue.getPointer(),
-                    MemorySegment.NULL,
+                    NULL,
                     errorPtr,
                     ALIAS_MEMORY_SEGMENT,
                     arena.allocateFrom(alias),
-                    MemorySegment.NULL
+                    NULL
             );
 
             MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
@@ -202,18 +210,18 @@ public final class UnixKeychainNative {
 
         try (var arena = Arena.ofConfined()) {
             MemorySegment errorPtr = arena.allocate(ADDRESS);
-            boolean success = (boolean) SECRET_PASSWORD_CLEAR_SYNC.invokeExact(
-                    SchemaCacheManager.getSchemaFor(appId),
-                    MemorySegment.NULL,
+            boolean success = (boolean) CLEAR_SYNC.invokeExact(
+                    getSchemaFor(appId),
+                    NULL,
                     errorPtr,
                     ALIAS_MEMORY_SEGMENT,
                     arena.allocateFrom(alias),
-                    MemorySegment.NULL
+                    NULL
             );
 
             if (!success) {
                 MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
-                if (errorSegment.address() != 0) {
+                if (NativeUtils.isMemorySegmentEmpty(errorSegment)) {
                     try (GError error = new GError(errorSegment)) {
                         throwException(error);
                     }
@@ -225,5 +233,35 @@ public final class UnixKeychainNative {
         } catch (Throwable t) {
             throw new KeyerException("Unable to delete password", t);
         }
+    }
+
+    public static @NonNull Set<String> getAllAliases(String appId) {
+        Objects.requireNonNull(appId);
+        Set<String> aliases = new HashSet<>();
+
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment errorPtr = arena.allocate(ADDRESS);
+            MemorySegment glistPtr = (MemorySegment) SEARCH_SYNC.invokeExact(getSchemaFor(appId), SECRET_SEARCH_ALL, NULL, errorPtr, NULL);
+            MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
+            if (!NativeUtils.isMemorySegmentEmpty(errorSegment)) {
+                try (GError error = new GError(errorSegment)) {
+                    throwException(error);
+                }
+            }
+
+            try (GList<String> aliasesGlist = new GList<>(glistPtr, AliasObjectConverter.INSTANCE)) {
+                for (String alias : aliasesGlist) {
+                    if (alias != null && !alias.isBlank()) {
+                        aliases.add(alias);
+                    }
+                }
+            }
+        } catch (KeyerException e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new KeyerException("Unable to select all aliases", t);
+        }
+
+        return aliases;
     }
 }

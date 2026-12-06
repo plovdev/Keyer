@@ -1,4 +1,4 @@
-package org.plovdev.keyer.implementations.unix.internal;
+package org.plovdev.keyer.implementations.unix.internal.structs;
 
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
@@ -12,15 +12,14 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.VarHandle;
 
 import static java.lang.foreign.FunctionDescriptor.ofVoid;
-import static java.lang.foreign.SymbolLookup.libraryLookup;
 import static java.lang.foreign.ValueLayout.ADDRESS;
-import static org.plovdev.keyer.implementations.unix.internal.UnixNativeUtils.ARENA;
+import static org.plovdev.keyer.implementations.unix.internal.UnixNativeUtils.GLIB;
 import static org.plovdev.keyer.implementations.unix.internal.UnixNativeUtils.readString;
 import static org.plovdev.keyer.utils.NativeUtils.*;
 
 public final class GError implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(GError.class);
-    private static final MethodHandle G_ERROR_FREE = findFunction(libraryLookup("libglib-2.0.so.0", ARENA), LINKER, "g_error_free", ofVoid(ADDRESS));
+    private static final MethodHandle G_ERROR_FREE = findFunction(GLIB, LINKER, "g_error_free", ofVoid(ADDRESS));
 
     private static final StructLayout G_ERROR_STRUCT = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("domain"),

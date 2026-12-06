@@ -1,4 +1,4 @@
-package org.plovdev.keyer.implementations.unix.internal;
+package org.plovdev.keyer.implementations.unix.internal.structs;
 
 import org.jspecify.annotations.NonNull;
 import org.plovdev.keyer.exceptions.KeyerException;
@@ -14,15 +14,14 @@ import java.util.Objects;
 
 import static java.lang.foreign.ValueLayout.*;
 import static org.plovdev.keyer.implementations.unix.internal.UnixNativeUtils.SECRET;
-import static org.plovdev.keyer.utils.NativeUtils.LINKER;
 import static org.plovdev.keyer.utils.NativeUtils.findFunction;
 
 public final class SecretValue implements AutoCloseable {
     public static final String CONTENT_TYPE = "application/octet-stream"; // Always application/octet-stream
 
-    private static final MethodHandle CREATE_SECRET_VALUE = findFunction(SECRET, LINKER, "secret_value_new", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG, ADDRESS));
-    private static final MethodHandle GET_SECRET_VALUE = findFunction(SECRET, LINKER, "secret_value_get", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS));
-    private static final MethodHandle UNREF_SECRET_VALUE = findFunction(SECRET, LINKER, "secret_value_unref", FunctionDescriptor.ofVoid(ADDRESS));
+    private static final MethodHandle CREATE_SECRET_VALUE = findFunction(SECRET, "secret_value_new", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG, ADDRESS));
+    private static final MethodHandle GET_SECRET_VALUE = findFunction(SECRET, "secret_value_get", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS));
+    private static final MethodHandle UNREF_SECRET_VALUE = findFunction(SECRET, "secret_value_unref", FunctionDescriptor.ofVoid(ADDRESS));
     private static final Logger log = LoggerFactory.getLogger(SecretValue.class);
 
     private final MemorySegment pointer;

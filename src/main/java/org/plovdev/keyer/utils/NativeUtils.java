@@ -45,6 +45,11 @@ public final class NativeUtils {
     public static @NonNull MethodHandle findFunction(@NonNull SymbolLookup lookup, String name, FunctionDescriptor desc, Linker.Option... options) {
         return lookup.find(name).map(s -> LINKER.downcallHandle(s, desc, options)).orElseThrow(() -> new NoSuchElementException("Function not found: " + name));
     }
+
+    public static @NonNull MemorySegment findRawFunction(@NonNull SymbolLookup lookup, String name) {
+        return lookup.find(name).orElseThrow(() -> new NoSuchElementException("Function not found: " + name));
+    }
+
     /**
      * Finds and links a native function by name.
      *

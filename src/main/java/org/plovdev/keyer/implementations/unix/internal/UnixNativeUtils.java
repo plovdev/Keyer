@@ -3,6 +3,7 @@ package org.plovdev.keyer.implementations.unix.internal;
 import org.jspecify.annotations.NonNull;
 import org.plovdev.keyer.exceptions.AccessDeniedException;
 import org.plovdev.keyer.exceptions.KeyerException;
+import org.plovdev.keyer.implementations.unix.internal.structs.GError;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,13 +30,16 @@ public final class UnixNativeUtils {
     private static final Logger log = LoggerFactory.getLogger(UnixNativeUtils.class);
     private static final String[] POSSIBLE_LIBSECRET_PATHS = {"libsecret-1.so.0", "libsecret-1.so", "libsecret-1.so.0.0.0", "/usr/lib/libsecret-1.so", "/usr/lib/x86_64-linux-gnu/libsecret-1.so", "/usr/lib/x86_64-linux-gnu/libsecret-1.so.0", "/usr/lib/x86_64-linux-gnu/libsecret-1.so.0.0.0", "/usr/lib64/libsecret-1.so", "/usr/lib/aarch64-linux-gnu/libsecret-1.so"};
 
-    static final Arena ARENA = Arena.ofShared();
-    static final SymbolLookup SECRET = UnixNativeUtils.loadLibrary();
+    public static final Arena ARENA = Arena.ofShared();
+    public static final SymbolLookup SECRET = loadLibrary();
+    public static final SymbolLookup DEFAULT = LINKER.defaultLookup();
+    public static final SymbolLookup GLIB = SymbolLookup.libraryLookup("libglib-2.0.so.0", ARENA);
+    public static final SymbolLookup GOBJECT = SymbolLookup.libraryLookup("libgobject-2.0.so.0", ARENA);
+
     static final MemorySegment ALIAS_MEMORY_SEGMENT = ARENA.allocateFrom("alias");
+    static final MethodHandle STRLEN = findFunction(DEFAULT, "strlen", FunctionDescriptor.of(ValueLayout.JAVA_LONG, ADDRESS));
 
-    static final MethodHandle STRLEN = findFunction(LINKER.defaultLookup(), "strlen", FunctionDescriptor.of(ValueLayout.JAVA_LONG, ADDRESS));
-
-    private static final MethodHandle SECRET_ERROR_GET_QUARK = findFunction(SECRET, LINKER, "secret_error_get_quark", FunctionDescriptor.of(ValueLayout.JAVA_INT));
+    private static final MethodHandle SECRET_ERROR_GET_QUARK = findFunction(SECRET,"secret_error_get_quark", FunctionDescriptor.of(ValueLayout.JAVA_INT));
     public static final int SECRET_ERROR_DOMAIN = getQuark();
 
     private static int getQuark() {
@@ -45,7 +49,6 @@ public final class UnixNativeUtils {
             throw new ExceptionInInitializerError(e);
         }
     }
-
 
     //====ERROR CODES====\\
     static final int SECRET_IS_LOCKED = 2;
@@ -88,7 +91,7 @@ public final class UnixNativeUtils {
         return lookup;
     }
 
-    static String readString(MemorySegment msgPtr) {
+    public static String readString(MemorySegment msgPtr) {
         try {
             long len = (long) STRLEN.invokeExact(msgPtr);
             return msgPtr.reinterpret(len + 1).getString(0);
