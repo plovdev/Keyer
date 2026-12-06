@@ -207,7 +207,7 @@ public final class WindowsPasswordPromptUI {
                 int flags = CREDUIWIN_GENERIC | CREDUIWIN_IN_CRED_ONLY;
                 int error = (int) SHOW_INPUT_DIALOG.invokeExact(CREDUI_INFO_SEGMENT, 0, authPackage, inAuthBuffer, inSize, outSegment, sizeSegment, NULL, flags);
 
-                checkErrorThrows(error);
+                throwException(error);
                 char[] password = unpackAuthBuffer(arena, outSegment.get(ADDRESS, 0), sizeSegment.get(JAVA_INT, 0));
                 //noinspection ConstantValue
                 if (password == null || password.length == 0) {

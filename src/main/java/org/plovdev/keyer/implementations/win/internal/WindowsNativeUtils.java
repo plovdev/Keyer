@@ -2,14 +2,21 @@ package org.plovdev.keyer.implementations.win.internal;
 
 import org.jspecify.annotations.NonNull;
 import org.plovdev.keyer.exceptions.*;
+import org.plovdev.keyer.utils.NativeUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.InputStream;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.VarHandle;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Properties;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static org.plovdev.keyer.implementations.win.internal.VerifyDialogConfig.DEFAULT_CAPTION;
 import static org.plovdev.keyer.implementations.win.internal.VerifyDialogConfig.DEFAULT_TITLE;
 import static org.plovdev.keyer.utils.NativeUtils.*;
@@ -38,9 +45,46 @@ public final class WindowsNativeUtils {
     static final Linker.Option GET_LAST_ERROR_OPTION = Linker.Option.captureCallState("GetLastError");
     static final StructLayout CAPTURED_STATE_LAYOUT = Linker.Option.captureStateLayout();
     static final VarHandle CAPTURED_LAST_ERROR = createVarHandle(CAPTURED_STATE_LAYOUT, "GetLastError");
+    static final MethodHandle STR_LEN = findFunction(KERNEL32, "lstrlenW", FunctionDescriptor.of(JAVA_INT, ADDRESS));
+
+    static final StructLayout ATTRIBUTE_LAYOUT = MemoryLayout.structLayout(
+            ADDRESS.withName("Keyword"),
+            JAVA_INT.withName("Flags"),
+            JAVA_INT.withName("ValueSize"),
+            ADDRESS.withName("Value")
+    );
+    static final StructLayout CREDENTIAL_LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("Flags"),
+            JAVA_INT.withName("Type"),
+            ADDRESS.withName("TargetName"),
+            ADDRESS.withName("Comment"),
+            MemoryLayout.structLayout(JAVA_INT.withName("dwLowDateTime"), JAVA_INT.withName("dwHighDateTime")).withName("LastWritten"),
+            JAVA_INT.withName("CredentialBlobSize"),
+            MemoryLayout.paddingLayout(4),
+            ADDRESS.withName("CredentialBlob"),
+            JAVA_INT.withName("Persist"),
+            JAVA_INT.withName("AttributeCount"),
+            ADDRESS.withName("Attributes"),
+            ADDRESS.withName("TargetAlias"),
+            ADDRESS.withName("UserName")
+    );
+    static final VarHandle TARGET_NAME_HANDLE = createVarHandle(CREDENTIAL_LAYOUT, "TargetName");
+
+    static final long ATTR_KEYWORD_OFFSET = ATTRIBUTE_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("Keyword"));
+    static final long ATTR_FLAGS_OFFSET = ATTRIBUTE_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("Flags"));
+    static final long ATTR_VALUE_SIZE_OFFSET = ATTRIBUTE_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("ValueSize"));
+    static final long ATTR_VALUE_OFFSET = ATTRIBUTE_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("Value"));
+
+    static final long ATTR_COUNT_OFFSET = CREDENTIAL_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("AttributeCount"));
+    static final long ATTRIBUTES_OFFSET = CREDENTIAL_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("Attributes"));
+
+    static final MethodHandle CRED_FREE = findFunction(ADVAPI32, "CredFree", FunctionDescriptor.ofVoid(ADDRESS));
 
     //====ERROR CODES====\\
+    static final int SUCCESS = 0;
     static final int NOT_FOUND = 1168;
+    static final int INVALID_FLAGS = 1004;
+    static final int NO_SUCH_LOGON_SESSION = 1312;
     static final int ACCESS_DENIED = 5;
     static final int ACCOUNT_BLOCKED = 1909;
     static final int INVALID_PARAMETER = 87;
@@ -48,6 +92,8 @@ public final class WindowsNativeUtils {
     static final int CALL_NOT_IMPLEMENTED = 120;
     static final int LOGON_FAILURE = 1326;
     static final int ACCOUNT_RESTRICTION = 1327;
+    static final int ERROR_CANCELLED = 1223;
+    private static final Logger log = LoggerFactory.getLogger(WindowsNativeUtils.class);
 
     /**
      * Private constructor to prevent instantiation.
@@ -66,24 +112,6 @@ public final class WindowsNativeUtils {
      */
     static MemorySegment allocateTargetName(@NonNull Arena arena, String appId, String alias) {
         return arena.allocateFrom(appId + ":" + alias, StandardCharsets.UTF_16LE);
-    }
-
-    /**
-     * Validates a Windows error code and throws the corresponding exception.
-     *
-     * @param error the Windows error code to check
-     * @throws IllegalArgumentException        if the error indicates illegal flags
-     * @throws AuthenticationCanceledException if the user canceled authentication
-     * @throws KeyerException                  for any other non-zero error code
-     */
-    static void checkErrorThrows(int error) {
-        if (error != 0) {
-            switch (error) {
-                case 87 -> throw new IllegalArgumentException("Illegal flags in function");
-                case 1223 -> throw new AuthenticationCanceledException("User has cancelled the authentication");
-                default -> throw new KeyerException("Unknown error code: " + error);
-            }
-        }
     }
 
     /**
@@ -127,11 +155,11 @@ public final class WindowsNativeUtils {
     static void throwException(int status) {
         switch (status) {
             // not throw, skip
-            case 0, NOT_FOUND, ALREADY_EXISTS:
+            case SUCCESS, NOT_FOUND, ALREADY_EXISTS:
                 break;
             case ACCESS_DENIED:
                 throw new AccessDeniedException();
-            case 1909:
+            case ACCOUNT_BLOCKED:
                 throw new AccountBlockedException("Account blocked");
             case INVALID_PARAMETER:
                 throw new IllegalArgumentException();
@@ -141,6 +169,12 @@ public final class WindowsNativeUtils {
                 throw new VerificationFailedException("Verification password is incorrect");
             case ACCOUNT_RESTRICTION:
                 throw new VerificationPasswordNotSpecifiedException();
+            case NO_SUCH_LOGON_SESSION:
+                throw new IllegalStateException("Current logon session does not exist");
+            case INVALID_FLAGS:
+                throw new IllegalArgumentException("Invalid flags in parameters");
+            case ERROR_CANCELLED:
+                throw new AuthenticationCanceledException("User has cancelled the authentication");
             default:
                 throw new KeyerException(String.format("Failed to get password (Code: %d)", status));
         }
@@ -163,5 +197,56 @@ public final class WindowsNativeUtils {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+    }
+
+    static void executeClear(MemorySegment @NonNull ... toClear) throws Throwable {
+        for (MemorySegment segment : toClear) {
+            if (segment != null) {
+                if (!NativeUtils.isMemorySegmentEmpty(segment)) {
+                    CRED_FREE.invokeExact(segment);
+                }
+            }
+        }
+    }
+
+    /**
+     * Reads the {@code AUTH_METHOD} attribute from the given credential.
+     * <p>
+     * If the stored authentication method is {@code PASSWORD}, the native
+     * password dialog is shown and the entered password is verified.
+     *
+     * @param credential the native credential structure
+     */
+    static void checkAuthenticationMethod(@NonNull MemorySegment credential) {
+        int attrCount = credential.get(JAVA_INT, ATTR_COUNT_OFFSET);
+        MemorySegment attrsPtr = credential.get(ADDRESS, ATTRIBUTES_OFFSET);
+
+        if (attrCount > 0 && attrsPtr != MemorySegment.NULL) {
+            MemorySegment attr = attrsPtr.reinterpret(ATTRIBUTE_LAYOUT.byteSize());
+            int valSize = attr.get(JAVA_INT, ATTR_VALUE_SIZE_OFFSET);
+            MemorySegment valPtr = attr.get(ADDRESS, ATTR_VALUE_OFFSET);
+
+            if (valSize > 0 && valPtr != MemorySegment.NULL) {
+                byte[] attrBytes = valPtr.reinterpret(valSize).toArray(ValueLayout.JAVA_BYTE);
+                int authMethod = ByteBuffer.wrap(attrBytes).order(ByteOrder.LITTLE_ENDIAN).getInt();
+                if (authMethod == 0) {
+                    log.debug("No authentication method");
+                } else if (authMethod == 1) {
+                    log.debug("Auth method is password.");
+                    WindowsPasswordPromptUI.showInputPasswordDialog().ifPresent(WindowsPasswordCheckerImpl::checkPassword);
+                } else {
+                    log.debug("Unknown authentication method: {}", authMethod);
+                }
+            }
+        }
+    }
+
+    static int getStrLength(MemorySegment str) throws Throwable {
+        if (NativeUtils.isMemorySegmentEmpty(str)) {
+            return 0;
+        }
+
+        int charCount = (int) STR_LEN.invokeExact(str);
+        return (charCount + 1) * Character.BYTES;
     }
 }

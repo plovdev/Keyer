@@ -291,7 +291,7 @@ public final class MacOsKeychainNative {
             MemorySegment cfArray = prepareCFArray(arena, appId);
             try {
                 if (isMemorySegmentEmpty(cfArray)) {
-                    log.debug("Aliases not found in specified appId");
+                    log.debug("Aliases in {} is empty", appId);
                     return aliases;
                 }
 
@@ -304,10 +304,6 @@ public final class MacOsKeychainNative {
                         aliases.add(alias);
                     }
                 }
-
-                if (!aliases.isEmpty()) {
-                    log.debug("Collected {} aliases from {}", aliases.size(), appId);
-                }
             } finally {
                 executeClear(cfArray);
             }
@@ -317,6 +313,9 @@ public final class MacOsKeychainNative {
             throw new KeyerException("Unable to select all aliases", t);
         }
 
+        if (!aliases.isEmpty()) {
+            log.debug("Collected {} aliases from {}", aliases.size(), appId);
+        }
         return aliases;
     }
 

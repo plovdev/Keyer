@@ -1,6 +1,7 @@
 package org.plovdev.keyer.utils;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
@@ -59,8 +60,8 @@ public final class NativeUtils {
         return lookup.find(name).map(s -> linker.downcallHandle(s, desc, options)).orElseThrow(() -> new NoSuchElementException("Function not found: " + name));
     }
 
-    public static boolean isMemorySegmentEmpty(@NonNull MemorySegment segment) {
-        return segment.equals(MemorySegment.NULL) || segment.address() == 0;
+    public static boolean isMemorySegmentEmpty(@Nullable MemorySegment segment) {
+        return (segment == null) || (segment.equals(MemorySegment.NULL) || segment.address() == 0);
     }
 
     /**

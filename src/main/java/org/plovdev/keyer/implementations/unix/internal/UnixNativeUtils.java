@@ -3,7 +3,6 @@ package org.plovdev.keyer.implementations.unix.internal;
 import org.jspecify.annotations.NonNull;
 import org.plovdev.keyer.exceptions.AccessDeniedException;
 import org.plovdev.keyer.exceptions.KeyerException;
-import org.plovdev.keyer.exceptions.SecretAlreadyExistException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -51,7 +50,6 @@ public final class UnixNativeUtils {
     //====ERROR CODES====\\
     static final int SECRET_IS_LOCKED = 2;
     static final int NO_SUCH_OBJECT = 3;
-    static final int ALREADY_EXISTS = 4;
     static final int WRONG_TYPE = 8;
 
     /**
@@ -122,7 +120,6 @@ public final class UnixNativeUtils {
                     return;
                 }
                 case SECRET_IS_LOCKED -> throw new AccessDeniedException(msg);
-                case ALREADY_EXISTS -> throw new SecretAlreadyExistException(msg);
                 case WRONG_TYPE -> throw new IllegalArgumentException(msg);
                 default ->
                         throw new KeyerException(String.format("Secret service error (Message: %s, Code: %d)", msg, code));

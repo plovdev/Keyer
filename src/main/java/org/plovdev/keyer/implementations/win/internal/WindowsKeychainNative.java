@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import org.plovdev.keyer.AuthorizationMethod;
 import org.plovdev.keyer.exceptions.KeyerException;
 import org.plovdev.keyer.utils.CharactersUtils;
+import org.plovdev.keyer.utils.NativeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -13,11 +14,11 @@ import java.lang.invoke.MethodHandle;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.Objects;
+import java.util.*;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static org.plovdev.keyer.implementations.win.internal.WindowsNativeUtils.*;
-import static org.plovdev.keyer.utils.NativeUtils.LINKER;
 import static org.plovdev.keyer.utils.NativeUtils.findFunction;
 
 /**
@@ -37,41 +38,10 @@ public final class WindowsKeychainNative {
     private static final int CRED_PERSIST_LOCAL_MACHINE = 2;
     private static final String AUTHENTICATION_METHOD = "AUTH_METHOD";
 
-    private static final StructLayout ATTRIBUTE_LAYOUT = MemoryLayout.structLayout(
-            ValueLayout.ADDRESS.withName("Keyword"),
-            ValueLayout.JAVA_INT.withName("Flags"),
-            ValueLayout.JAVA_INT.withName("ValueSize"),
-            ValueLayout.ADDRESS.withName("Value")
-    );
-
-    private static final MethodHandle GET_PASSWORD = findFunction(ADVAPI32, LINKER, "CredReadW", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS), GET_LAST_ERROR_OPTION);
-    private static final MethodHandle SET_PASSWORD = findFunction(ADVAPI32, LINKER, "CredWriteW", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT), GET_LAST_ERROR_OPTION);
-    private static final MethodHandle DELETE_PASSWORD = findFunction(ADVAPI32, LINKER, "CredDeleteW", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT), GET_LAST_ERROR_OPTION);
-    private static final MethodHandle CLEAN_PASSWORD = findFunction(ADVAPI32, LINKER, "CredFree", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
-
-    private static final StructLayout CREDENTIAL_LAYOUT = MemoryLayout.structLayout(
-            ValueLayout.JAVA_INT.withName("Flags"),
-            ValueLayout.JAVA_INT.withName("Type"),
-            ValueLayout.ADDRESS.withName("TargetName"),
-            ValueLayout.ADDRESS.withName("Comment"),
-            MemoryLayout.structLayout(ValueLayout.JAVA_INT.withName("dwLowDateTime"), ValueLayout.JAVA_INT.withName("dwHighDateTime")).withName("LastWritten"),
-            ValueLayout.JAVA_INT.withName("CredentialBlobSize"),
-            MemoryLayout.paddingLayout(4),
-            ValueLayout.ADDRESS.withName("CredentialBlob"),
-            ValueLayout.JAVA_INT.withName("Persist"),
-            ValueLayout.JAVA_INT.withName("AttributeCount"),
-            ValueLayout.ADDRESS.withName("Attributes"),
-            ValueLayout.ADDRESS.withName("TargetAlias"),
-            ValueLayout.ADDRESS.withName("UserName")
-    );
-
-    private static final long ATTR_KEYWORD_OFFSET = ATTRIBUTE_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("Keyword"));
-    private static final long ATTR_FLAGS_OFFSET = ATTRIBUTE_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("Flags"));
-    private static final long ATTR_VALUE_SIZE_OFFSET = ATTRIBUTE_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("ValueSize"));
-    private static final long ATTR_VALUE_OFFSET = ATTRIBUTE_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("Value"));
-
-    private static final long ATTR_COUNT_OFFSET = CREDENTIAL_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("AttributeCount"));
-    private static final long ATTRIBUTES_OFFSET = CREDENTIAL_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("Attributes"));
+    private static final MethodHandle GET_PASSWORD = findFunction(ADVAPI32, "CredReadW", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS), GET_LAST_ERROR_OPTION);
+    private static final MethodHandle SET_PASSWORD = findFunction(ADVAPI32, "CredWriteW", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT), GET_LAST_ERROR_OPTION);
+    private static final MethodHandle DELETE_PASSWORD = findFunction(ADVAPI32, "CredDeleteW", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT), GET_LAST_ERROR_OPTION);
+    private static final MethodHandle CRED_ENUMERATE = findFunction(ADVAPI32, "CredEnumerateW", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, ADDRESS), GET_LAST_ERROR_OPTION);
 
     private static final long TYPE_OFFSET = CREDENTIAL_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("Type"));
     private static final long TARGET_NAME_OFFSET = CREDENTIAL_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("TargetName"));
@@ -131,7 +101,7 @@ public final class WindowsKeychainNative {
 
         try (var arena = Arena.ofConfined()) {
             MemorySegment targetSegment = allocateTargetName(arena, appId, alias);
-            MemorySegment credPtrSegment = arena.allocate(ValueLayout.ADDRESS);
+            MemorySegment credPtrSegment = arena.allocate(ADDRESS);
 
             MemorySegment lastError = arena.allocate(CAPTURED_STATE_LAYOUT);
             int status = (int) GET_PASSWORD.invokeExact(lastError, targetSegment, CRED_TYPE_GENERIC, 0, credPtrSegment);
@@ -141,7 +111,7 @@ public final class WindowsKeychainNative {
                 throwException(errorCode);
             }
 
-            MemorySegment itemRef = credPtrSegment.get(ValueLayout.ADDRESS, 0);
+            MemorySegment itemRef = credPtrSegment.get(ADDRESS, 0);
             if (itemRef == MemorySegment.NULL) {
                 throw new KeyerException("CredRead returned NULL pointer");
             }
@@ -150,57 +120,26 @@ public final class WindowsKeychainNative {
                 MemorySegment credential = itemRef.reinterpret(CREDENTIAL_LAYOUT.byteSize());
                 checkAuthenticationMethod(credential);
 
-                int blobSize = credential.get(ValueLayout.JAVA_INT, CRED_BLOB_SIZE_OFFSET);
+                int blobSize = credential.get(JAVA_INT, CRED_BLOB_SIZE_OFFSET);
                 if (blobSize <= 0) {
                     return new byte[0];  // Empty password
                 }
 
-                MemorySegment blobPtr = credential.get(ValueLayout.ADDRESS, CRED_BLOB_OFFSET);
+                MemorySegment blobPtr = credential.get(ADDRESS, CRED_BLOB_OFFSET);
                 if (blobPtr == MemorySegment.NULL) {
                     throw new KeyerException("Credential blob is NULL");
                 }
 
                 MemorySegment blob = blobPtr.reinterpret(blobSize);
+                log.debug("Password received successfully");
                 return blob.toArray(ValueLayout.JAVA_BYTE);
             } finally {
-                CLEAN_PASSWORD.invokeExact(itemRef);
+                executeClear(itemRef);
             }
         } catch (KeyerException e) {
             throw e;
         } catch (Throwable t) {
-            throw new KeyerException("Windows CredRead failed", t);
-        }
-    }
-
-    /**
-     * Reads the {@code AUTH_METHOD} attribute from the given credential.
-     * <p>
-     * If the stored authentication method is {@code PASSWORD}, the native
-     * password dialog is shown and the entered password is verified.
-     *
-     * @param credential the native credential structure
-     */
-    private static void checkAuthenticationMethod(@NonNull MemorySegment credential) {
-        int attrCount = credential.get(ValueLayout.JAVA_INT, ATTR_COUNT_OFFSET);
-        MemorySegment attrsPtr = credential.get(ValueLayout.ADDRESS, ATTRIBUTES_OFFSET);
-
-        if (attrCount > 0 && attrsPtr != MemorySegment.NULL) {
-            MemorySegment attr = attrsPtr.reinterpret(ATTRIBUTE_LAYOUT.byteSize());
-            int valSize = attr.get(ValueLayout.JAVA_INT, ATTR_VALUE_SIZE_OFFSET);
-            MemorySegment valPtr = attr.get(ValueLayout.ADDRESS, ATTR_VALUE_OFFSET);
-
-            if (valSize > 0 && valPtr != MemorySegment.NULL) {
-                byte[] attrBytes = valPtr.reinterpret(valSize).toArray(ValueLayout.JAVA_BYTE);
-                int authMethod = ByteBuffer.wrap(attrBytes).order(ByteOrder.LITTLE_ENDIAN).getInt();
-                if (authMethod == 0) {
-                    log.debug("No authentication method");
-                } else if (authMethod == 1) {
-                    log.debug("Auth method is password.");
-                    WindowsPasswordPromptUI.showInputPasswordDialog().ifPresent(WindowsPasswordCheckerImpl::checkPassword);
-                } else {
-                    log.debug("Unknown authentication method: {}", authMethod);
-                }
-            }
+            throw new KeyerException("Unable to receive password", t);
         }
     }
 
@@ -255,39 +194,38 @@ public final class WindowsKeychainNative {
             MemorySegment passwordSegment = arena.allocateFrom(ValueLayout.JAVA_BYTE, newPassword);
             try {
                 MemorySegment credential = arena.allocate(CREDENTIAL_LAYOUT);
-                credential.set(ValueLayout.JAVA_INT, TYPE_OFFSET, CRED_TYPE_GENERIC);
-                credential.set(ValueLayout.ADDRESS, TARGET_NAME_OFFSET, targetSegment);
-                credential.set(ValueLayout.ADDRESS, USER_NAME_OFFSET, targetSegment);
-                credential.set(ValueLayout.JAVA_INT, CRED_BLOB_SIZE_OFFSET, newPassword.length);
-                credential.set(ValueLayout.ADDRESS, CRED_BLOB_OFFSET, passwordSegment);
-                credential.set(ValueLayout.JAVA_INT, PERSIST_OFFSET, CRED_PERSIST_LOCAL_MACHINE);
+                credential.set(JAVA_INT, TYPE_OFFSET, CRED_TYPE_GENERIC);
+                credential.set(ADDRESS, TARGET_NAME_OFFSET, targetSegment);
+                credential.set(ADDRESS, USER_NAME_OFFSET, targetSegment);
+                credential.set(JAVA_INT, CRED_BLOB_SIZE_OFFSET, newPassword.length);
+                credential.set(ADDRESS, CRED_BLOB_OFFSET, passwordSegment);
+                credential.set(JAVA_INT, PERSIST_OFFSET, CRED_PERSIST_LOCAL_MACHINE);
 
                 byte[] authMethodBytes = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(AuthorizationMethod.getMethodNumber(method)).array();
                 MemorySegment attrSegment = arena.allocate(ATTRIBUTE_LAYOUT);
                 MemorySegment keywordSeg = arena.allocateFrom(AUTHENTICATION_METHOD, StandardCharsets.UTF_16LE);
                 MemorySegment valueSeg = arena.allocateFrom(ValueLayout.JAVA_BYTE, authMethodBytes);
-                attrSegment.set(ValueLayout.ADDRESS, ATTR_KEYWORD_OFFSET, keywordSeg);
-                attrSegment.set(ValueLayout.JAVA_INT, ATTR_FLAGS_OFFSET, 0);
-                attrSegment.set(ValueLayout.JAVA_INT, ATTR_VALUE_SIZE_OFFSET, authMethodBytes.length);
-                attrSegment.set(ValueLayout.ADDRESS, ATTR_VALUE_OFFSET, valueSeg);
+                attrSegment.set(ADDRESS, ATTR_KEYWORD_OFFSET, keywordSeg);
+                attrSegment.set(JAVA_INT, ATTR_FLAGS_OFFSET, 0);
+                attrSegment.set(JAVA_INT, ATTR_VALUE_SIZE_OFFSET, authMethodBytes.length);
+                attrSegment.set(ADDRESS, ATTR_VALUE_OFFSET, valueSeg);
 
-                credential.set(ValueLayout.JAVA_INT, ATTR_COUNT_OFFSET, 1);
-                credential.set(ValueLayout.ADDRESS, ATTRIBUTES_OFFSET, attrSegment);
+                credential.set(JAVA_INT, ATTR_COUNT_OFFSET, 1);
+                credential.set(ADDRESS, ATTRIBUTES_OFFSET, attrSegment);
 
                 MemorySegment lastError = arena.allocate(CAPTURED_STATE_LAYOUT);
                 int setStatus = (int) SET_PASSWORD.invokeExact(lastError, credential, 0);
                 if (setStatus == 0) {
-                    int error = getLastError(lastError);
-                    throwException(error);
+                    throwException(getLastError(lastError));
                 }
-                log.debug("Password stored in Windows Vault");
+                log.debug("Password stored successfully");
             } finally {
                 passwordSegment.fill((byte) 0);
             }
         } catch (KeyerException e) {
             throw e;
         } catch (Throwable t) {
-            throw new KeyerException("Cannot set password", t);
+            throw new KeyerException("Unable to store password", t);
         }
     }
 
@@ -301,24 +239,105 @@ public final class WindowsKeychainNative {
      * @param alias the credential alias.
      * @throws KeyerException if the Windows API call fails.
      */
-    public static synchronized void deletePassword(String appId, String alias) {
+    public static void deletePassword(String appId, String alias) {
         Objects.requireNonNull(appId);
         Objects.requireNonNull(alias);
 
         try (var arena = Arena.ofConfined()) {
-            MemorySegment lastError = arena.allocate(CAPTURED_STATE_LAYOUT);
-            int delStatus = (int) DELETE_PASSWORD.invokeExact(lastError, allocateTargetName(arena, appId, alias), CRED_TYPE_GENERIC, 0);
-            log.debug("Password deleting status: {}", delStatus);
-
-            if (delStatus == 0) {
-                int error = getLastError(lastError);
-                if (error == NOT_FOUND) return;
-                throwException(error);
-            }
+            deletePassword(arena, allocateTargetName(arena, appId, alias));
+            log.debug("Password {} was deleted", alias);
         } catch (KeyerException e) {
             throw e;
         } catch (Throwable t) {
-            throw new KeyerException("Can't delete password", t);
+            throw new KeyerException("Unable to delete password", t);
         }
+    }
+
+    public static synchronized @NonNull Set<String> getAllAliases(String appId) {
+        Objects.requireNonNull(appId);
+        Set<String> aliases = new HashSet<>();
+
+        try (Arena arena = Arena.ofConfined();
+             CredsArray array = prepareCredsArray(arena, appId)) {
+            List<MemorySegment> segments = getAllTargetNames(array);
+            if (segments.isEmpty()) {
+                log.debug("Aliases in {} is empty", appId);
+                return aliases;
+            }
+            for (MemorySegment segment : segments) {
+                if (!NativeUtils.isMemorySegmentEmpty(segment)) {
+                    String targetName = segment.getString(0L, StandardCharsets.UTF_16LE);
+                    if (targetName != null && !targetName.isBlank()) {
+                        String alias = targetName.substring(targetName.indexOf(':') + 1);
+                        aliases.add(alias);
+                    }
+                }
+            }
+        } catch (KeyerException e) {
+            throw e;
+        } catch (Throwable e) {
+            throw new KeyerException("Unable to select all aliases", e);
+        }
+
+        if (!aliases.isEmpty()) {
+            log.debug("Collected {} aliases from {}", aliases.size(), appId);
+        }
+        return aliases;
+    }
+
+    public static void deleteAll(String appId) {
+        Objects.requireNonNull(appId);
+
+        try (Arena arena = Arena.ofConfined();
+             CredsArray array = prepareCredsArray(arena, appId)) {
+            List<MemorySegment> segments = getAllTargetNames(array);
+            if (segments.isEmpty()) {
+                log.debug("No found to delete, appId: {}", appId);
+                return;
+            }
+
+            for (MemorySegment segment : segments) {
+                deletePassword(arena, segment);
+            }
+            log.debug("All passwords in {} were deleted", appId);
+        } catch (KeyerException e) {
+            throw e;
+        } catch (Throwable e) {
+            throw new KeyerException("Unable to delete all in appId " + appId, e);
+        }
+    }
+
+    private static synchronized void deletePassword(@NonNull Arena arena, MemorySegment targetName) throws Throwable {
+        MemorySegment lastError = arena.allocate(CAPTURED_STATE_LAYOUT);
+        int delStatus = (int) DELETE_PASSWORD.invokeExact(lastError, targetName, CRED_TYPE_GENERIC, 0);
+        if (delStatus == 0) {
+            throwException(getLastError(lastError));
+        }
+    }
+
+    private static @NonNull List<MemorySegment> getAllTargetNames(@NonNull CredsArray array) throws Throwable {
+        List<MemorySegment> targetNames = new ArrayList<>();
+        for (int i = 0; i < array.count(); i++) {
+            MemorySegment itemPtr = array.arrPtr().getAtIndex(ADDRESS, i).reinterpret(CREDENTIAL_LAYOUT.byteSize());
+            MemorySegment targetNameSegment = (MemorySegment) TARGET_NAME_HANDLE.get(itemPtr, 0L);
+            if (!NativeUtils.isMemorySegmentEmpty(targetNameSegment)) {
+                targetNames.add(targetNameSegment.reinterpret(getStrLength(targetNameSegment)));
+            }
+        }
+        return targetNames;
+    }
+
+    private static CredsArray prepareCredsArray(@NonNull Arena arena, String appId) throws Throwable {
+        MemorySegment lastError = arena.allocate(CAPTURED_STATE_LAYOUT);
+        MemorySegment countSegment = arena.allocate(JAVA_INT);
+        MemorySegment pCredsArray = arena.allocate(ADDRESS);
+        int status = (int) CRED_ENUMERATE.invokeExact(lastError, allocateTargetName(arena, appId, "*"), 0, countSegment, pCredsArray);
+        if (status == 0) {
+            throwException(getLastError(lastError));
+            return new CredsArray(MemorySegment.NULL, 0);
+        }
+        int count = countSegment.get(JAVA_INT, 0L);
+        MemorySegment arrPtr = pCredsArray.get(ADDRESS, 0L).reinterpret(count * ADDRESS.byteSize());
+        return new CredsArray(arrPtr, count);
     }
 }

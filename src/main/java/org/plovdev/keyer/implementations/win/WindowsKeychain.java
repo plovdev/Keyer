@@ -4,6 +4,8 @@ import org.plovdev.keyer.AuthorizationMethod;
 import org.plovdev.keyer.Keychain;
 import org.plovdev.keyer.implementations.win.internal.WindowsKeychainNative;
 import org.plovdev.keyer.utils.KeychainUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Set;
 
@@ -22,6 +24,7 @@ public class WindowsKeychain implements Keychain {
      * Supported authentication methods on Windows implementation
      */
     private static final Set<AuthorizationMethod> SUPPORTED_METHODS = Set.of(AuthorizationMethod.NONE, AuthorizationMethod.PASSWORD);
+    private static final Logger log = LoggerFactory.getLogger(WindowsKeychain.class);
     private final String appId;
 
     /**
@@ -85,11 +88,11 @@ public class WindowsKeychain implements Keychain {
 
     @Override
     public Set<String> aliases() {
-        return Set.of();
+        return WindowsKeychainNative.getAllAliases(appId);
     }
 
     @Override
     public void deleteAll() {
-
+        WindowsKeychainNative.deleteAll(appId);
     }
 }
