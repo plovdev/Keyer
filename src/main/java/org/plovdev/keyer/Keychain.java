@@ -23,7 +23,7 @@ import java.util.Set;
  * native calls without external dependencies.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.0
  */
 public interface Keychain {
@@ -51,7 +51,7 @@ public interface Keychain {
      * @throws PlatformNotSupportedException if the current platform is not supported.
      */
     static @NonNull Keychain getKeychain(String appId) {
-        Platform platform = Platform.guessPlatform();
+        Platform platform = Platform.currentPlatform();
         return switch (platform) {
             case WINDOWS -> new WindowsKeychain(appId);
             case MAC -> new MacKeychain(appId);
@@ -158,4 +158,8 @@ public interface Keychain {
      * @return an unmodifiable set of supported {@link AuthorizationMethod}s
      */
     Set<AuthorizationMethod> supportedAuthMethods();
+
+    Set<String> aliases();
+
+    void deleteAll();
 }

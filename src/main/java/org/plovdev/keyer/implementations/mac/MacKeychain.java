@@ -2,6 +2,7 @@ package org.plovdev.keyer.implementations.mac;
 
 import org.plovdev.keyer.AuthorizationMethod;
 import org.plovdev.keyer.Keychain;
+import org.plovdev.keyer.implementations.mac.internal.MacOsKeychainNative;
 
 import java.util.Set;
 
@@ -12,7 +13,7 @@ import java.util.Set;
  * connecting the Java API to the Apple Security Framework.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.0
  */
 public class MacKeychain implements Keychain {
@@ -77,5 +78,15 @@ public class MacKeychain implements Keychain {
     @Override
     public Set<AuthorizationMethod> supportedAuthMethods() {
         return SUPPORTED_METHODS;
+    }
+
+    @Override
+    public Set<String> aliases() {
+        return MacOsKeychainNative.getAllAliases(appId);
+    }
+
+    @Override
+    public void deleteAll() {
+        MacOsKeychainNative.deleteAll(appId);
     }
 }

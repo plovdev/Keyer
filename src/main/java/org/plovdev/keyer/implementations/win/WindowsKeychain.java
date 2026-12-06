@@ -2,7 +2,10 @@ package org.plovdev.keyer.implementations.win;
 
 import org.plovdev.keyer.AuthorizationMethod;
 import org.plovdev.keyer.Keychain;
+import org.plovdev.keyer.implementations.win.internal.WindowsKeychainNative;
 import org.plovdev.keyer.utils.KeychainUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Set;
 
@@ -13,7 +16,7 @@ import java.util.Set;
  * Stores generic credentials using the Windows Vault.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.0
  */
 public class WindowsKeychain implements Keychain {
@@ -21,6 +24,7 @@ public class WindowsKeychain implements Keychain {
      * Supported authentication methods on Windows implementation
      */
     private static final Set<AuthorizationMethod> SUPPORTED_METHODS = Set.of(AuthorizationMethod.NONE, AuthorizationMethod.PASSWORD);
+    private static final Logger log = LoggerFactory.getLogger(WindowsKeychain.class);
     private final String appId;
 
     /**
@@ -80,5 +84,15 @@ public class WindowsKeychain implements Keychain {
     @Override
     public Set<AuthorizationMethod> supportedAuthMethods() {
         return SUPPORTED_METHODS;
+    }
+
+    @Override
+    public Set<String> aliases() {
+        return WindowsKeychainNative.getAllAliases(appId);
+    }
+
+    @Override
+    public void deleteAll() {
+        WindowsKeychainNative.deleteAll(appId);
     }
 }

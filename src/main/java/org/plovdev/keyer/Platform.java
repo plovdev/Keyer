@@ -4,7 +4,7 @@ package org.plovdev.keyer;
  * Supported operating system platforms for native keychain access.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.0
  */
 public enum Platform {
@@ -44,7 +44,7 @@ public enum Platform {
      * @return the detected {@link Platform} enum value, or {@link Platform#OTHER}
      * if the current operating system is not recognized
      */
-    public static Platform guessPlatform() {
+    public static Platform currentPlatform() {
         String osName = System.getProperty("os.name").strip().toLowerCase();
         if (osName.contains("mac") || osName.equals("darwin")) {
             return Platform.MAC;

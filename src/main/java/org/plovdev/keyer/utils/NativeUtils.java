@@ -1,6 +1,7 @@
 package org.plovdev.keyer.utils;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
@@ -12,7 +13,7 @@ import java.util.NoSuchElementException;
  * primarily focused on native function linking.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.0
  */
 public final class NativeUtils {
@@ -37,8 +38,16 @@ public final class NativeUtils {
      * @param name   the name of the field
      * @return a {@link VarHandle} for the specified field
      */
-    public static @NonNull VarHandle findVarHandle(@NonNull StructLayout layout, @NonNull String name) {
+    public static @NonNull VarHandle createVarHandle(@NonNull StructLayout layout, @NonNull String name) {
         return layout.varHandle(MemoryLayout.PathElement.groupElement(name));
+    }
+
+    public static @NonNull MethodHandle findFunction(@NonNull SymbolLookup lookup, String name, FunctionDescriptor desc, Linker.Option... options) {
+        return lookup.find(name).map(s -> LINKER.downcallHandle(s, desc, options)).orElseThrow(() -> new NoSuchElementException("Function not found: " + name));
+    }
+
+    public static @NonNull MemorySegment findRawFunction(@NonNull SymbolLookup lookup, String name) {
+        return lookup.find(name).orElseThrow(() -> new NoSuchElementException("Function not found: " + name));
     }
 
     /**
@@ -54,6 +63,10 @@ public final class NativeUtils {
      */
     public static @NonNull MethodHandle findFunction(@NonNull SymbolLookup lookup, Linker linker, String name, FunctionDescriptor desc, Linker.Option... options) {
         return lookup.find(name).map(s -> linker.downcallHandle(s, desc, options)).orElseThrow(() -> new NoSuchElementException("Function not found: " + name));
+    }
+
+    public static boolean isMemorySegmentEmpty(@Nullable MemorySegment segment) {
+        return (segment == null) || (segment.equals(MemorySegment.NULL) || segment.address() == 0);
     }
 
     /**

@@ -2,6 +2,13 @@
 
 **Keyer** — это современная и легковесная библиотека для работы с системными хранилищами паролей напрямую из Java.
 
+## Keyer 1.9 is coming soon!
+- JPMS
+- more keyer methods
+- verify dialog customizing
+- Linux(Debian, Ubuntu) support. Tests on real machines!
+- and other
+
 ![Java Version](https://img.shields.io/badge/Java%2025-green)
 ![License](https://img.shields.io/badge/Public%20Domain-blue)
 ![Native](https://img.shields.io/badge/Project%20Panama-red)
@@ -21,6 +28,7 @@
     <groupId>io.github.plovdev</groupId>
     <artifactId>keyer</artifactId>
     <version>1.8</version> <!-- Latest version -->
+    <!-- <version>1.9-beta</version> <- Comming soon -->
 </dependency>
 ```
 
@@ -57,7 +65,7 @@ public class KeyerTest {
 ## Chars Encodings
 
 При работе с `get/setPassword` через стандартные методы _Keychain_, используется кодировка _UTF-16LE_.
-Это значит, что вам **необходимо** будет сохранять все пароли в _UTF-16LE_, **ЕСЛИ** вы потом будете читать их через
+Это значит, что вам **необходимо** будет сохранять все пароли в _UTF-16LE_. **ЕСЛИ** вы потом будете читать их через
 `getPassword`,
 так как он **конвертирует массив байт** в **массив символов** в кодировке _UTF-16LE_.
 
@@ -146,7 +154,7 @@ Keyer тестируется через GitHub Actions при каждом пу�
 
 ## Пару слов о дистрибуции приложений с Keyer
 
-При упаковки вашего приложения, например через `jpackage`, не забудьте отдельный **образ JRE**.
+При упаковке вашего приложения, например через `jpackage`, не забудьте отдельный **образ JRE**.
 Это поможет **сократить вес приложения** в разы, и изолирует процесс от _несанкционированного_ доступа других процессов,
 которые используют **общую Java**.
 
@@ -155,4 +163,4 @@ Keyer тестируется через GitHub Actions при каждом пу�
 Keyer выпускается под [The Unlicense](https://unlicense.org).
 Пользуйтесь на здоровье!
 
-> Не забудьте добавить `--enable-native-access={MODULE-NAME}` или `--enable-native-access=ALL-UNNAMED` в **VM-OPTIONS**
+> Не забудьте добавить `--enable-native-access=plovdev.keyer` в **VM-OPTIONS**

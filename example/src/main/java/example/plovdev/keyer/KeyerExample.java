@@ -41,6 +41,8 @@ public class KeyerExample {
         // 2. Set a new password
         keychain.setPassword(alias, "123".getBytes());
 
+        keychain.setPassword("wallet6", "123".getBytes());
+
         // 3. Retrieve the password
         byte[] password = keychain.getRawPassword(alias);
 

@@ -2,6 +2,7 @@ package org.plovdev.keyer.implementations.unix;
 
 import org.plovdev.keyer.AuthorizationMethod;
 import org.plovdev.keyer.Keychain;
+import org.plovdev.keyer.implementations.unix.internal.UnixKeychainNative;
 import org.plovdev.keyer.utils.KeychainUtils;
 
 import java.util.Set;
@@ -12,7 +13,7 @@ import java.util.Set;
  * Provides access to the system keychain via libsecret.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.5
  */
 public class UnixKeychain implements Keychain {
@@ -79,5 +80,15 @@ public class UnixKeychain implements Keychain {
     @Override
     public Set<AuthorizationMethod> supportedAuthMethods() {
         return SUPPORTED_METHODS;
+    }
+
+    @Override
+    public Set<String> aliases() {
+        return UnixKeychainNative.getAllAliases(appId);
+    }
+
+    @Override
+    public void deleteAll() {
+        UnixKeychainNative.deleteAll(appId);
     }
 }

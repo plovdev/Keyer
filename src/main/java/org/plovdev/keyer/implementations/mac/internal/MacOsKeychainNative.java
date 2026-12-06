@@ -1,5 +1,6 @@
-package org.plovdev.keyer.implementations.mac;
+package org.plovdev.keyer.implementations.mac.internal;
 
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.plovdev.keyer.AuthorizationMethod;
 import org.plovdev.keyer.exceptions.KeyerException;
@@ -12,12 +13,10 @@ import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
-import static org.plovdev.keyer.implementations.mac.MacOsNativeUtils.*;
+import static java.lang.foreign.ValueLayout.*;
+import static org.plovdev.keyer.implementations.mac.internal.MacOsNativeUtils.*;
 import static org.plovdev.keyer.utils.NativeUtils.*;
 
 /**
@@ -27,7 +26,7 @@ import static org.plovdev.keyer.utils.NativeUtils.*;
  * CRUD operations on Generic Password items.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.0
  */
 public final class MacOsKeychainNative {
@@ -38,24 +37,33 @@ public final class MacOsKeychainNative {
     private static final String UPDATE_PASSWORD_METHOD_NAME = "SecItemUpdate";
     private static final String DELETE_PASSWORD_METHOD_NAME = "SecItemDelete";
 
-    private static final MethodHandle ADD_PASSWORD = findFunction(SECURITY, LINKER, ADD_PASSWORD_METHOD_NAME, FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-    private static final MethodHandle UPDATE_PASSWORD = findFunction(SECURITY, LINKER, UPDATE_PASSWORD_METHOD_NAME, FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-    private static final MethodHandle GET_PASSWORD = findFunction(SECURITY, LINKER, GET_PASSWORD_METHOD_NAME, FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-    private static final MethodHandle DELETE_PASSWORD = findFunction(SECURITY, LINKER, DELETE_PASSWORD_METHOD_NAME, FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+    private static final MethodHandle ADD_PASSWORD = findFunction(SECURITY, ADD_PASSWORD_METHOD_NAME, FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+    private static final MethodHandle UPDATE_PASSWORD = findFunction(SECURITY, UPDATE_PASSWORD_METHOD_NAME, FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+    private static final MethodHandle GET_PASSWORD = findFunction(SECURITY, GET_PASSWORD_METHOD_NAME, FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+    private static final MethodHandle DELETE_PASSWORD = findFunction(SECURITY, DELETE_PASSWORD_METHOD_NAME, FunctionDescriptor.of(JAVA_INT, ADDRESS));
 
-    private static final MethodHandle CF_DATA_CREATE = findFunction(SECURITY, LINKER, "CFDataCreate", FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
-    private static final MethodHandle CF_DATA_GET_LENGTH = findFunction(SECURITY, LINKER, "CFDataGetLength", FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
-    private static final MethodHandle CF_DATA_GET_BYTE_PTR = findFunction(SECURITY, LINKER, "CFDataGetBytePtr", FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-    private static final MethodHandle ACCESS_CONTROL_CREATE = findFunction(SECURITY, LINKER, "SecAccessControlCreateWithFlags", FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+    private static final MethodHandle CF_DATA_CREATE = findFunction(CORE_FOUNDATION, "CFDataCreate", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, JAVA_LONG));
+    private static final MethodHandle CF_DATA_GET_LENGTH = findFunction(CORE_FOUNDATION, "CFDataGetLength", FunctionDescriptor.of(JAVA_LONG, ADDRESS));
+    private static final MethodHandle CF_DATA_GET_BYTE_PTR = findFunction(CORE_FOUNDATION, "CFDataGetBytePtr", FunctionDescriptor.of(ADDRESS, ADDRESS));
+
+    private static final MethodHandle CF_ARRAY_GET_COUNT = findFunction(CORE_FOUNDATION, "CFArrayGetCount", FunctionDescriptor.of(JAVA_LONG, ADDRESS));
+    private static final MethodHandle CF_ARRAY_GET_AT_INDEX = findFunction(CORE_FOUNDATION, "CFArrayGetValueAtIndex", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG));
+    private static final MethodHandle CF_DICT_GET_VALUE = findFunction(CORE_FOUNDATION, "CFDictionaryGetValue", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS));
 
     private static final MemorySegment CLASS = findConstant(SECURITY, "kSecClass");
     private static final MemorySegment CLASS_GENERIC_PASSWORD = findConstant(SECURITY, "kSecClassGenericPassword");
     private static final MemorySegment ATTR_SERVICE = findConstant(SECURITY, "kSecAttrService");
+
+    private static final MemorySegment RETURN_ATTRS = findConstant(SECURITY, "kSecReturnAttributes");
+    private static final MemorySegment SEC_MATCH_LIMIT = findConstant(SECURITY, "kSecMatchLimit");
+    private static final MemorySegment MATCH_LIMIT_ALL = findConstant(SECURITY, "kSecMatchLimitAll");
+
     private static final MemorySegment ATTR_ACCOUNT = findConstant(SECURITY, "kSecAttrAccount");
     private static final MemorySegment VALUE_DATA = findConstant(SECURITY, "kSecValueData");
     private static final MemorySegment RETURN_DATA = findConstant(SECURITY, "kSecReturnData");
     private static final MemorySegment BOOLEAN_TRUE = findConstant(SECURITY, "kCFBooleanTrue");
 
+    private static final MethodHandle ACCESS_CONTROL_CREATE = findFunction(SECURITY, "SecAccessControlCreateWithFlags", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS));
     private static final MemorySegment ACCESSIBLE = findConstant(SECURITY, "kSecAttrAccessible");
     private static final MemorySegment ACCESSIBLE_WHEN_UNLOCKED = findConstant(SECURITY, "kSecAttrAccessibleWhenUnlockedThisDeviceOnly");
     private static final long ACCESS_CONTROL_BIOMETRY_CURRENT_SET = 1L << 3;
@@ -117,14 +125,14 @@ public final class MacOsKeychainNative {
 
             MemorySegment queryDict = createDict(arena, keys, vals);
             try {
-                MemorySegment resultPtr = arena.allocate(ValueLayout.ADDRESS);
+                MemorySegment resultPtr = arena.allocate(ADDRESS);
 
                 int status = (int) GET_PASSWORD.invokeExact(queryDict, resultPtr);
                 log.debug("Password getting status: {}", status);
                 if (status == NOT_FOUND) return null;
                 throwException(status);
 
-                MemorySegment cfData = resultPtr.get(ValueLayout.ADDRESS, 0);
+                MemorySegment cfData = resultPtr.get(ADDRESS, 0);
                 try {
                     long length = (long) CF_DATA_GET_LENGTH.invokeExact(cfData);
                     MemorySegment bytePtr = (MemorySegment) CF_DATA_GET_BYTE_PTR.invokeExact(cfData);
@@ -135,12 +143,10 @@ public final class MacOsKeychainNative {
             } finally {
                 executeClear(appStr, aliasStr, queryDict);
             }
+        } catch (KeyerException e) {
+            throw e;
         } catch (Throwable t) {
-            if (t instanceof KeyerException ke) {
-                throw ke;
-            } else {
-                throw new KeyerException("Error to get password", t);
-            }
+            throw new KeyerException("Unable to receive password", t);
         }
     }
 
@@ -243,12 +249,10 @@ public final class MacOsKeychainNative {
                     passBlob.fill((byte) 0);
                 }
             }
+        } catch (KeyerException e) {
+            throw e;
         } catch (Throwable t) {
-            if (t instanceof KeyerException ke) {
-                throw ke;
-            } else {
-                throw new KeyerException("Can't set password", t);
-            }
+            throw new KeyerException("Unable to store password", t);
         }
     }
 
@@ -257,35 +261,107 @@ public final class MacOsKeychainNative {
      * <p>
      * If the entry does not exist, the operation succeeds silently.
      *
-     * @param app   the service name
+     * @param appId the service name
      * @param alias the account name
      * @throws KeyerException if the item exists but cannot be deleted
      */
-    public static synchronized void deletePassword(String app, String alias) {
-        Objects.requireNonNull(app);
+    public static synchronized void deletePassword(String appId, String alias) {
+        Objects.requireNonNull(appId);
         Objects.requireNonNull(alias);
 
-        try (var arena = Arena.ofConfined()) {
-            MemorySegment appStr = createCFString(arena, app);
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment appIdStr = createCFString(arena, appId);
             MemorySegment aliasStr = createCFString(arena, alias);
 
-            MemorySegment[] keys = {CLASS, ATTR_SERVICE, ATTR_ACCOUNT};
-            MemorySegment[] vals = {CLASS_GENERIC_PASSWORD, appStr, aliasStr};
+            int status = deletePassword(arena, appIdStr, aliasStr);
+            throwException(status);
+            log.debug("Password for {} deleted successfully", alias);
+        } catch (KeyerException e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new KeyerException("Unable to delete password", t);
+        }
+    }
+
+    public static @NonNull Set<String> getAllAliases(String appId) {
+        Objects.requireNonNull(appId);
+        Set<String> aliases = new HashSet<>();
+
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment appStr = createCFString(arena, appId);
+            MemorySegment[] keys = {CLASS, ATTR_SERVICE, SEC_MATCH_LIMIT, RETURN_ATTRS};
+            MemorySegment[] vals = {CLASS_GENERIC_PASSWORD, appStr, MATCH_LIMIT_ALL, BOOLEAN_TRUE};
             MemorySegment queryDict = createDict(arena, keys, vals);
 
-            int status = (int) DELETE_PASSWORD.invokeExact(queryDict);
-            log.debug("Password deletion status: {}", status);
+            try {
+                MemorySegment resultPtr = arena.allocate(ADDRESS);
+                int result = (int) GET_PASSWORD.invokeExact(queryDict, resultPtr);
+                throwException(result);
 
-            executeClear(appStr, aliasStr, queryDict);
-            if (status != SUCCESS && status != NOT_FOUND) {
-                throwException(status);
+                MemorySegment cfArray = resultPtr.get(ADDRESS, 0);
+                try {
+                    if (isMemorySegmentEmpty(cfArray)) {
+                        log.debug("Aliases in {} is empty", appId);
+                        return aliases;
+                    }
+
+                    long cfItemsCount = (long) CF_ARRAY_GET_COUNT.invokeExact(cfArray);
+                    for (long l = 0; l < cfItemsCount; l++) {
+                        MemorySegment cfDict = (MemorySegment) CF_ARRAY_GET_AT_INDEX.invokeExact(cfArray, l);
+                        MemorySegment cfAlais = (MemorySegment) CF_DICT_GET_VALUE.invokeExact(cfDict, ATTR_ACCOUNT);
+                        String alias = readCFString(arena, cfAlais);
+                        if (alias != null) {
+                            aliases.add(alias);
+                        }
+                    }
+                } finally {
+                    executeClear(cfArray);
+                }
+            } finally {
+                executeClear(appStr, queryDict);
             }
+        } catch (KeyerException e) {
+            throw e;
         } catch (Throwable t) {
-            if (t instanceof KeyerException ke) {
-                throw ke;
-            } else {
-                throw new KeyerException("Error to delete password", t);
-            }
+            throw new KeyerException("Unable to select all aliases", t);
+        }
+
+        if (!aliases.isEmpty()) {
+            log.debug("Collected {} aliases from {}", aliases.size(), appId);
+        }
+        return aliases;
+    }
+
+    public static void deleteAll(String appId) {
+        Objects.requireNonNull(appId);
+
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment appIdStr = createCFString(arena, appId);
+            int status = deletePassword(arena, appIdStr, null);
+
+            throwException(status);
+            log.debug("All passwords in {} were deleted", appId);
+        } catch (KeyerException e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new KeyerException("Unable to select all aliases", t);
+        }
+    }
+
+    private static int deletePassword(Arena arena, MemorySegment appId, MemorySegment alias) throws Throwable {
+        MemorySegment[] keys = {CLASS, ATTR_SERVICE, ATTR_ACCOUNT};
+        MemorySegment[] vals = {CLASS_GENERIC_PASSWORD, appId, alias};
+
+        if (alias == null) {
+            keys[2] = SEC_MATCH_LIMIT;
+            vals[2] = MATCH_LIMIT_ALL;
+        }
+
+        MemorySegment queryDict = createDict(arena, keys, vals);
+        try {
+            return (int) DELETE_PASSWORD.invokeExact(queryDict);
+        } finally {
+            executeClear(alias, appId, queryDict);
         }
     }
 }

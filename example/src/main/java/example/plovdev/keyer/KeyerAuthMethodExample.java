@@ -33,6 +33,6 @@ public class KeyerAuthMethodExample {
 
         char[] chars = keychain.getPassword("app"); // On Windows, ask the password
         String password = new String(chars);
-        log.info("Password: {}", password);
+        log.info("Received password: {}", password);
     }
 }

@@ -1,4 +1,4 @@
-package org.plovdev.keyer.implementations.win;
+package org.plovdev.keyer.implementations.win.internal;
 
 import org.jspecify.annotations.NonNull;
 import org.plovdev.keyer.exceptions.KeyerException;
@@ -13,7 +13,7 @@ import java.util.Optional;
 
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.*;
-import static org.plovdev.keyer.implementations.win.WindowsNativeUtils.*;
+import static org.plovdev.keyer.implementations.win.internal.WindowsNativeUtils.*;
 import static org.plovdev.keyer.utils.NativeUtils.*;
 
 /**
@@ -25,7 +25,7 @@ import static org.plovdev.keyer.utils.NativeUtils.*;
  * This class cannot be instantiated.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.8-beta
  */
 public final class WindowsPasswordPromptUI {
@@ -33,10 +33,9 @@ public final class WindowsPasswordPromptUI {
     private static final Arena SHARED_UI_ARENA = Arena.ofShared();
 
     private static final int CRED_PACK_GENERIC_CREDENTIALS = 0x4;
+
     private static final int CREDUIWIN_GENERIC = 0x1;
     private static final int CREDUIWIN_IN_CRED_ONLY = 0x20;
-    private static final int CREDUIWIN_ENUMERATE_CURRENT_USER = 0x200;
-    private static final int CREDUIWIN_SECURE_PROMPT = 0x1000; // for future
 
     private static final SymbolLookup CRED_UI = SymbolLookup.libraryLookup("Credui", SHARED_UI_ARENA);
 
@@ -70,11 +69,11 @@ public final class WindowsPasswordPromptUI {
 
     private static final MemorySegment CREDUI_INFO_SEGMENT = SHARED_UI_ARENA.allocate(CREDUI_INFO_STRUCT);
 
-    private static final VarHandle CB_SIZE = findVarHandle(CREDUI_INFO_STRUCT, "cbSize");
-    private static final VarHandle HWND_PARENT = findVarHandle(CREDUI_INFO_STRUCT, "hwndParent");
-    private static final VarHandle PSZ_MESSAGE = findVarHandle(CREDUI_INFO_STRUCT, "pszMessageText");
-    private static final VarHandle PSZ_CAPTION = findVarHandle(CREDUI_INFO_STRUCT, "pszCaptionText");
-    private static final VarHandle HBM_BANNER = findVarHandle(CREDUI_INFO_STRUCT, "hbmBanner");
+    private static final VarHandle CB_SIZE = createVarHandle(CREDUI_INFO_STRUCT, "cbSize");
+    private static final VarHandle HWND_PARENT = createVarHandle(CREDUI_INFO_STRUCT, "hwndParent");
+    private static final VarHandle PSZ_MESSAGE = createVarHandle(CREDUI_INFO_STRUCT, "pszMessageText");
+    private static final VarHandle PSZ_CAPTION = createVarHandle(CREDUI_INFO_STRUCT, "pszCaptionText");
+    private static final VarHandle HBM_BANNER = createVarHandle(CREDUI_INFO_STRUCT, "hbmBanner");
 
     /*
       Initializes the static {@code CREDUI_INFO} structure.
@@ -83,10 +82,12 @@ public final class WindowsPasswordPromptUI {
       and fills the message and caption text with UTF-16LE encoded strings.
      */
     static {
+        VerifyDialogConfig config = loadVerifyDialogConfig();
+
         CB_SIZE.set(CREDUI_INFO_SEGMENT, 0, (int) CREDUI_INFO_SEGMENT.byteSize());
         HWND_PARENT.set(CREDUI_INFO_SEGMENT, 0, NULL);
-        PSZ_MESSAGE.set(CREDUI_INFO_SEGMENT, 0, SHARED_UI_ARENA.allocateFrom("Enter password:", StandardCharsets.UTF_16LE));
-        PSZ_CAPTION.set(CREDUI_INFO_SEGMENT, 0, SHARED_UI_ARENA.allocateFrom("Keyer", StandardCharsets.UTF_16LE));
+        PSZ_MESSAGE.set(CREDUI_INFO_SEGMENT, 0, SHARED_UI_ARENA.allocateFrom(config.title(), StandardCharsets.UTF_16LE));
+        PSZ_CAPTION.set(CREDUI_INFO_SEGMENT, 0, SHARED_UI_ARENA.allocateFrom(config.caption(), StandardCharsets.UTF_16LE));
         HBM_BANNER.set(CREDUI_INFO_SEGMENT, 0, NULL);
     }
 
@@ -194,7 +195,7 @@ public final class WindowsPasswordPromptUI {
      * @throws KeyerException                                               if the dialog cannot be shown or a native call fails
      */
     public static @NonNull Optional<char[]> showInputPasswordDialog() {
-        if (WindowsPasswordChecker.isPasswordInstalled()) {
+        if (WindowsPasswordCheckerImpl.isPasswordInstalled()) {
             try (Arena arena = Arena.ofConfined()) {
                 MemorySegment authPackage = arena.allocate(JAVA_INT);
                 MemorySegment outSegment = arena.allocate(ADDRESS);
@@ -206,7 +207,7 @@ public final class WindowsPasswordPromptUI {
                 int flags = CREDUIWIN_GENERIC | CREDUIWIN_IN_CRED_ONLY;
                 int error = (int) SHOW_INPUT_DIALOG.invokeExact(CREDUI_INFO_SEGMENT, 0, authPackage, inAuthBuffer, inSize, outSegment, sizeSegment, NULL, flags);
 
-                checkErrorThrows(error);
+                throwException(error);
                 char[] password = unpackAuthBuffer(arena, outSegment.get(ADDRESS, 0), sizeSegment.get(JAVA_INT, 0));
                 //noinspection ConstantValue
                 if (password == null || password.length == 0) {
