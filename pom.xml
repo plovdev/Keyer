@@ -40,9 +40,9 @@
         <slf4j.version>2.0.20</slf4j.version>
 
         <junit.version>6.0.3</junit.version>
-        <junit.scope>test</junit.scope>
+        <test.scope>test</test.scope>
 
-        <jspec.version>1.0.0</jspec.version>
+        <jspec.version>1.0.1</jspec.version>
         <jspec.scope>compile</jspec.scope>
     </properties>
 
@@ -53,6 +53,7 @@
             <artifactId>jspecify</artifactId>
             <version>${jspec.version}</version>
             <scope>${jspec.scope}</scope>
+            <optional>true</optional>
         </dependency>
 
         <!-- SLF4J Dependencies -->
@@ -67,7 +68,13 @@
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>${junit.version}</version>
-            <scope>${junit.scope}</scope>
+            <scope>${test.scope}</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-simple</artifactId>
+            <version>${slf4j.version}</version>
+            <scope>${test.scope}</scope>
         </dependency>
     </dependencies>
 
@@ -87,7 +94,10 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.6.1</version>
                 <configuration>
-                    <argLine>--enable-native-access=ALL-UNNAMED</argLine>
+                    <argLine>--enable-native-access=plovdev.keyer</argLine>
+                    <systemPropertyVariables>
+                        <org.slf4j.simpleLogger.defaultLogLevel>debug</org.slf4j.simpleLogger.defaultLogLevel>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
 
