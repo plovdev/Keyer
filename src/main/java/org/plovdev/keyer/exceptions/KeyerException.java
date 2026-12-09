@@ -7,16 +7,10 @@ package org.plovdev.keyer.exceptions;
  * for a reason that does not map to a more specific exception.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.6
  */
 public class KeyerException extends RuntimeException {
-    /**
-     * Constructs a new KeyerException with no detail message.
-     */
-    public KeyerException() {
-    }
-
     /**
      * Constructs a new KeyerException with the specified detail message.
      *
@@ -34,14 +28,5 @@ public class KeyerException extends RuntimeException {
      */
     public KeyerException(String message, Throwable cause) {
         super(message, cause);
-    }
-
-    /**
-     * Constructs a new KeyerException with the specified cause.
-     *
-     * @param cause the underlying cause
-     */
-    public KeyerException(Throwable cause) {
-        super(cause);
     }
 }

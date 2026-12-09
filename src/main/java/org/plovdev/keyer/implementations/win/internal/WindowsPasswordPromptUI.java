@@ -39,7 +39,7 @@ public final class WindowsPasswordPromptUI {
 
     private static final SymbolLookup CRED_UI = SymbolLookup.libraryLookup("Credui", SHARED_UI_ARENA);
 
-    private static final MethodHandle SHOW_INPUT_DIALOG = findFunction(CRED_UI, LINKER, "CredUIPromptForWindowsCredentialsW", FunctionDescriptor.of(
+    private static final MethodHandle SHOW_INPUT_DIALOG = findFunction(CRED_UI,"CredUIPromptForWindowsCredentialsW", FunctionDescriptor.of(
             JAVA_INT,
             ADDRESS,
             JAVA_INT,
@@ -51,10 +51,10 @@ public final class WindowsPasswordPromptUI {
             ADDRESS,
             JAVA_INT
     ));
-    private static final MethodHandle PACK_AUTH_BUFFER = findFunction(CRED_UI, LINKER, "CredPackAuthenticationBufferW", FunctionDescriptor.of(
+    private static final MethodHandle PACK_AUTH_BUFFER = findFunction(CRED_UI,"CredPackAuthenticationBufferW", FunctionDescriptor.of(
             JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS
     ), GET_LAST_ERROR_OPTION);
-    private static final MethodHandle UNPACK_AUTH_BUFFER = findFunction(CRED_UI, LINKER, "CredUnPackAuthenticationBufferW", FunctionDescriptor.of(
+    private static final MethodHandle UNPACK_AUTH_BUFFER = findFunction(CRED_UI,"CredUnPackAuthenticationBufferW", FunctionDescriptor.of(
             JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS
     ), GET_LAST_ERROR_OPTION);
 

@@ -7,16 +7,10 @@ package org.plovdev.keyer.exceptions;
  * This typically occurs on machines where the user logs in without a password.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.8-beta
  */
 public class VerificationPasswordNotSpecifiedException extends KeyerException {
-    /**
-     * Constructs a new VerificationPasswordNotSpecifiedException.
-     */
-    public VerificationPasswordNotSpecifiedException() {
-    }
-
     /**
      * Constructs a new VerificationPasswordNotSpecifiedException with the specified detail message.
      *
@@ -34,14 +28,5 @@ public class VerificationPasswordNotSpecifiedException extends KeyerException {
      */
     public VerificationPasswordNotSpecifiedException(String message, Throwable cause) {
         super(message, cause);
-    }
-
-    /**
-     * Constructs a new VerificationPasswordNotSpecifiedException with the specified cause.
-     *
-     * @param cause the underlying cause
-     */
-    public VerificationPasswordNotSpecifiedException(Throwable cause) {
-        super(cause);
     }
 }

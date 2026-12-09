@@ -80,13 +80,19 @@ public class MacKeychain implements Keychain {
         return SUPPORTED_METHODS;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Set<String> aliases() {
         return MacOsKeychainNative.getAllAliases(appId);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void deleteAll() {
+    public void deleteService() {
         MacOsKeychainNative.deleteAll(appId);
     }
 }

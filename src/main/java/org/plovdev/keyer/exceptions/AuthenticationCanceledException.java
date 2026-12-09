@@ -7,16 +7,10 @@ package org.plovdev.keyer.exceptions;
  * system dialog.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.7
  */
 public class AuthenticationCanceledException extends AccessDeniedException {
-    /**
-     * Constructs a new AuthenticationCanceledException with no detail message.
-     */
-    public AuthenticationCanceledException() {
-    }
-
     /**
      * Constructs a new AuthenticationCanceledException with the specified detail message.
      *
@@ -34,14 +28,5 @@ public class AuthenticationCanceledException extends AccessDeniedException {
      */
     public AuthenticationCanceledException(String message, Throwable cause) {
         super(message, cause);
-    }
-
-    /**
-     * Constructs a new AuthenticationCanceledException with the specified cause.
-     *
-     * @param cause the underlying cause
-     */
-    public AuthenticationCanceledException(Throwable cause) {
-        super(cause);
     }
 }

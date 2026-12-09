@@ -42,29 +42,38 @@ public final class NativeUtils {
         return layout.varHandle(MemoryLayout.PathElement.groupElement(name));
     }
 
-    public static @NonNull MethodHandle findFunction(@NonNull SymbolLookup lookup, String name, FunctionDescriptor desc, Linker.Option... options) {
-        return lookup.find(name).map(s -> LINKER.downcallHandle(s, desc, options)).orElseThrow(() -> new NoSuchElementException("Function not found: " + name));
-    }
-
-    public static @NonNull MemorySegment findRawFunction(@NonNull SymbolLookup lookup, String name) {
-        return lookup.find(name).orElseThrow(() -> new NoSuchElementException("Function not found: " + name));
-    }
-
     /**
      * Finds and links a native function by name.
      *
      * @param lookup  the symbol lookup used to resolve the function
-     * @param linker  the linker used to create the downcall handle
      * @param name    native function name
      * @param desc    function signature descriptor
      * @param options optional linker options
      * @return a linked downcall {@link MethodHandle}
      * @throws NoSuchElementException if the function is not found
      */
-    public static @NonNull MethodHandle findFunction(@NonNull SymbolLookup lookup, Linker linker, String name, FunctionDescriptor desc, Linker.Option... options) {
-        return lookup.find(name).map(s -> linker.downcallHandle(s, desc, options)).orElseThrow(() -> new NoSuchElementException("Function not found: " + name));
+    public static @NonNull MethodHandle findFunction(@NonNull SymbolLookup lookup, String name, FunctionDescriptor desc, Linker.Option... options) {
+        return lookup.find(name).map(s -> LINKER.downcallHandle(s, desc, options)).orElseThrow(() -> new NoSuchElementException("Function not found: " + name));
     }
 
+    /**
+     * Finds a native function by name and returns its raw address.
+     *
+     * @param lookup the symbol lookup used to resolve the function
+     * @param name   native function name
+     * @return the raw function pointer as a {@link MemorySegment}
+     * @throws NoSuchElementException if the function is not found
+     */
+    public static @NonNull MemorySegment findRawFunction(@NonNull SymbolLookup lookup, String name) {
+        return lookup.find(name).orElseThrow(() -> new NoSuchElementException("Function not found: " + name));
+    }
+
+    /**
+     * Checks whether the given memory segment is null or empty.
+     *
+     * @param segment the memory segment to check, may be {@code null}
+     * @return {@code true} if the segment is {@code null}, NULL, or has a zero address
+     */
     public static boolean isMemorySegmentEmpty(@Nullable MemorySegment segment) {
         return (segment == null) || (segment.equals(MemorySegment.NULL) || segment.address() == 0);
     }

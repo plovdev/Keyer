@@ -15,7 +15,6 @@ import java.util.Arrays;
 
 import static java.lang.foreign.ValueLayout.*;
 import static org.plovdev.keyer.implementations.win.internal.WindowsNativeUtils.*;
-import static org.plovdev.keyer.utils.NativeUtils.LINKER;
 import static org.plovdev.keyer.utils.NativeUtils.findFunction;
 
 /**
@@ -34,10 +33,10 @@ public final class WindowsPasswordCheckerImpl {
     private static final int LOGON_NETWORK = 3;
     private static final int LOGON_PROVIDER = 0;
 
-    private static final MethodHandle LOGON_USER = findFunction(ADVAPI32, LINKER, "LogonUserW", FunctionDescriptor.of(
+    private static final MethodHandle LOGON_USER = findFunction(ADVAPI32, "LogonUserW", FunctionDescriptor.of(
             JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS
     ), GET_LAST_ERROR_OPTION);
-    private static final MethodHandle CLOSE_HANDLE = findFunction(KERNEL32, LINKER, "CloseHandle", FunctionDescriptor.of(JAVA_INT, ADDRESS));
+    private static final MethodHandle CLOSE_HANDLE = findFunction(KERNEL32, "CloseHandle", FunctionDescriptor.of(JAVA_INT, ADDRESS));
     private static final Logger log = LoggerFactory.getLogger(WindowsPasswordCheckerImpl.class);
 
     /**

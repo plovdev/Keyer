@@ -24,7 +24,7 @@ import static org.plovdev.keyer.utils.NativeUtils.*;
  * for biometric and password authorization.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.7
  */
 public final class MacOsNativeUtils {
@@ -95,11 +95,11 @@ public final class MacOsNativeUtils {
             case SUCCESS, NOT_FOUND:
                 break;
             case AUTH_CANCELED:
-                throw new AuthenticationCanceledException();
+                throw new AuthenticationCanceledException("User has canceled authentication.");
             case MISSING_ENTITLEMENT:
                 throw new MissingEntitlementException("Missing entitlement. Code " + status);
             case ACCESS_DENIED, ACCESS_LOCKED:
-                throw new AccessDeniedException();
+                throw new AccessDeniedException("Access to keychain denied");
             default:
                 throw new KeyerException(String.format("Keyer operation failed (Code: %d)", status));
         }
@@ -121,6 +121,15 @@ public final class MacOsNativeUtils {
         return ref;
     }
 
+    /**
+     * Reads a Java string from a native CFStringRef using UTF-8 encoding.
+     *
+     * @param arena    the arena used to allocate native memory
+     * @param cfStrRef the native CFStringRef to read
+     * @return the decoded Java string, or {@code null} if the reference is empty or NULL
+     * @throws IllegalStateException if the string cannot be copied from the native memory
+     * @throws Throwable             if a native call fails
+     */
     public static @Nullable String readCFString(@NonNull Arena arena, MemorySegment cfStrRef) throws Throwable {
         if (isMemorySegmentEmpty(cfStrRef)) {
             return null;

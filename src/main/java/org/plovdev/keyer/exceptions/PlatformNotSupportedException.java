@@ -8,23 +8,14 @@ import org.plovdev.keyer.Platform;
  * Carries the unsupported {@link Platform} when it is known.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.5
  */
 public class PlatformNotSupportedException extends KeyerException {
     /**
      * The platform that is not supported, or {@code null} if not specified.
      */
-    private Platform platform;
-
-    /**
-     * Constructs a new PlatformNotSupportedException for the specified platform.
-     *
-     * @param platform the unsupported platform
-     */
-    public PlatformNotSupportedException(Platform platform) {
-        this.platform = platform;
-    }
+    private final Platform platform;
 
     /**
      * Constructs a new PlatformNotSupportedException with the specified detail message and platform.
@@ -47,51 +38,6 @@ public class PlatformNotSupportedException extends KeyerException {
     public PlatformNotSupportedException(String message, Throwable cause, Platform platform) {
         super(message, cause);
         this.platform = platform;
-    }
-
-    /**
-     * Constructs a new PlatformNotSupportedException with the specified cause and platform.
-     *
-     * @param cause    the underlying cause
-     * @param platform the unsupported platform
-     */
-    public PlatformNotSupportedException(Throwable cause, Platform platform) {
-        super(cause);
-        this.platform = platform;
-    }
-
-    /**
-     * Constructs a new PlatformNotSupportedException with no detail message.
-     */
-    public PlatformNotSupportedException() {
-    }
-
-    /**
-     * Constructs a new PlatformNotSupportedException with the specified detail message.
-     *
-     * @param message the detail message
-     */
-    public PlatformNotSupportedException(String message) {
-        super(message);
-    }
-
-    /**
-     * Constructs a new PlatformNotSupportedException with the specified detail message and cause.
-     *
-     * @param message the detail message
-     * @param cause   the underlying cause
-     */
-    public PlatformNotSupportedException(String message, Throwable cause) {
-        super(message, cause);
-    }
-
-    /**
-     * Constructs a new PlatformNotSupportedException with the specified cause.
-     *
-     * @param cause the underlying cause
-     */
-    public PlatformNotSupportedException(Throwable cause) {
-        super(cause);
     }
 
     /**

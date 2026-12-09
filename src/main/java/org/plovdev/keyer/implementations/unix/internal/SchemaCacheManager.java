@@ -19,6 +19,17 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static org.plovdev.keyer.implementations.unix.internal.UnixNativeUtils.ALIAS_MEMORY_SEGMENT;
 import static org.plovdev.keyer.implementations.unix.internal.UnixNativeUtils.ARENA;
 
+/**
+ * Utility for creating and caching native libsecret {@code SecretSchema} structures.
+ * <p>
+ * Schemas are created once per application identifier and cached for reuse.
+ * <p>
+ * This class cannot be instantiated.
+ *
+ * @author PlovDev
+ * @version 1.9
+ * @since 1.9
+ */
 public final class SchemaCacheManager {
     private static final StructLayout SECRET_SCHEMA_ATTR = MemoryLayout.structLayout(
             ADDRESS.withName("name"),
@@ -42,14 +53,30 @@ public final class SchemaCacheManager {
     private static final int SCHEMA_ATTRIBUTE_STRING = 0;
     private static final Map<String, MemorySegment> CACHED_SCHEMAS = new ConcurrentHashMap<>();
 
+    /**
+     * Private constructor to prevent instantiation.
+     */
     private SchemaCacheManager() {
         throw new UnsupportedOperationException();
     }
 
+    /**
+     * Returns the native schema for the given application identifier,
+     * creating and caching it if it does not exist.
+     *
+     * @param appId the application identifier
+     * @return the native SecretSchema structure as a {@link MemorySegment}
+     */
     public static MemorySegment getSchemaFor(String appId) {
         return CACHED_SCHEMAS.computeIfAbsent(appId, SchemaCacheManager::createSchema);
     }
 
+    /**
+     * Creates a new native {@code SecretSchema} structure for the given application identifier.
+     *
+     * @param appId the application identifier
+     * @return the newly created native SecretSchema structure
+     */
     private static MemorySegment createSchema(String appId) {
         MemorySegment schemaSegment = ARENA.allocate(SECRET_SCHEMA);
         SCHEMA_NAME_HANDLE.set(schemaSegment, 0L, ARENA.allocateFrom(appId));

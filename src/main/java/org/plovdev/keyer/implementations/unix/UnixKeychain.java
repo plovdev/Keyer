@@ -82,13 +82,19 @@ public class UnixKeychain implements Keychain {
         return SUPPORTED_METHODS;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Set<String> aliases() {
         return UnixKeychainNative.getAllAliases(appId);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void deleteAll() {
+    public void deleteService() {
         UnixKeychainNative.deleteAll(appId);
     }
 }

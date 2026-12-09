@@ -218,35 +218,13 @@ public final class UnixKeychainNative {
         }
     }
 
-    public static void deleteAll(String appId) {
-        Objects.requireNonNull(appId);
-
-        try {
-            deletePassword(errorPtr -> (boolean) CLEAR_ALL_SYNC.invokeExact(getSchemaFor(appId), NULL, errorPtr, NULL));
-        } catch (KeyerException e) {
-            throw e;
-        } catch (Throwable t) {
-            throw new KeyerException("Unable to delete password", t);
-        }
-    }
-
-    private static synchronized void deletePassword(@NonNull DeleteAction invokeDelete) throws Throwable {
-        try (var arena = Arena.ofConfined()) {
-            MemorySegment errorPtr = arena.allocate(ADDRESS);
-            boolean success = invokeDelete.invoke(errorPtr);
-
-            if (!success) {
-                MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
-                if (!NativeUtils.isMemorySegmentEmpty(errorSegment)) {
-                    try (GError error = new GError(errorSegment)) {
-                        throwException(error);
-                    }
-                }
-            }
-            log.debug("Password deleted successfully");
-        }
-    }
-
+    /**
+     * Retrieves all alias names stored in the secret service for the given application.
+     *
+     * @param appId the service name
+     * @return a set of all stored alias names, or an empty set if none exist
+     * @throws KeyerException if a native call fails
+     */
     public static synchronized @NonNull Set<String> getAllAliases(String appId) {
         Objects.requireNonNull(appId);
         Set<String> aliases = new HashSet<>();
@@ -277,8 +255,61 @@ public final class UnixKeychainNative {
         return aliases;
     }
 
+    /**
+     * Deletes all passwords associated with the given application from the secret service.
+     * <p>
+     * If no passwords exist, the operation succeeds silently.
+     *
+     * @param appId the service name
+     * @throws KeyerException if the operation fails
+     */
+    public static void deleteAll(String appId) {
+        Objects.requireNonNull(appId);
+
+        try {
+            deletePassword(errorPtr -> (boolean) CLEAR_ALL_SYNC.invokeExact(getSchemaFor(appId), NULL, errorPtr, NULL));
+        } catch (KeyerException e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new KeyerException("Unable to delete password", t);
+        }
+    }
+
+    /**
+     * Executes the given delete action and handles any resulting GLib error.
+     *
+     * @param invokeDelete the delete action to execute
+     * @throws Throwable if a native call fails
+     */
+    private static synchronized void deletePassword(@NonNull DeleteAction invokeDelete) throws Throwable {
+        try (var arena = Arena.ofConfined()) {
+            MemorySegment errorPtr = arena.allocate(ADDRESS);
+            boolean success = invokeDelete.invoke(errorPtr);
+
+            if (!success) {
+                MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
+                if (!NativeUtils.isMemorySegmentEmpty(errorSegment)) {
+                    try (GError error = new GError(errorSegment)) {
+                        throwException(error);
+                    }
+                }
+            }
+            log.debug("Password deleted successfully");
+        }
+    }
+
+    /**
+     * A functional interface representing a native delete operation.
+     */
     @FunctionalInterface
     private interface DeleteAction {
+        /**
+         * Executes the native delete operation.
+         *
+         * @param errorPtr the pointer to receive the GLib error
+         * @return {@code true} if the operation succeeded, {@code false} otherwise
+         * @throws Throwable if a native call fails
+         */
         boolean invoke(MemorySegment errorPtr) throws Throwable;
     }
 }

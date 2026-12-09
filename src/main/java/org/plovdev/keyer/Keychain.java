@@ -159,7 +159,20 @@ public interface Keychain {
      */
     Set<AuthorizationMethod> supportedAuthMethods();
 
+    /**
+     * Returns a set of all aliases stored for this application.
+     *
+     * @return an unmodifiable set of stored alias names
+     * @throws org.plovdev.keyer.exceptions.KeyerException if a native call fails
+     */
     Set<String> aliases();
 
-    void deleteAll();
+    /**
+     * Deletes all passwords associated with this application from the native store.
+     * <p>
+     * If no entries exist, the operation is considered successful.
+     *
+     * @throws org.plovdev.keyer.exceptions.KeyerException if a native call fails
+     */
+    void deleteService();
 }

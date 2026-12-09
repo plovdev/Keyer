@@ -16,9 +16,6 @@ import java.util.Objects;
  *     <li>Retrieving the stored password back from the native store</li>
  * </ol>
  *
- * <p>Note: This example uses the simplified {@code void main()} entry point
- * available in Java 25 versions.</p>
- *
  * @author PlovDev
  * @version 1.8
  * @since 1.0
@@ -40,8 +37,6 @@ public class KeyerExample {
 
         // 2. Set a new password
         keychain.setPassword(alias, "123".getBytes());
-
-        keychain.setPassword("wallet6", "123".getBytes());
 
         // 3. Retrieve the password
         byte[] password = keychain.getRawPassword(alias);

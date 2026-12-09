@@ -19,13 +19,13 @@ public class AllAliasesTest {
     @BeforeEach
     void setUp() {
         keychain = Keychain.getKeychain(TestApp.class);
-        keychain.deleteAll();
+        keychain.deleteService();
     }
 
     @AfterEach
     void tearDown() {
         if (keychain != null) {
-            keychain.deleteAll();
+            keychain.deleteService();
         }
     }
 
@@ -51,7 +51,7 @@ public class AllAliasesTest {
     @Test
     void shouldIsolateAliasesBetweenDifferentClasses() {
         Keychain otherKeychain = Keychain.getKeychain(OtherTestApp.class);
-        otherKeychain.deleteAll();
+        otherKeychain.deleteService();
 
         try {
             keychain.setPassword("main-alias", "123".getBytes(StandardCharsets.UTF_16LE));
@@ -60,7 +60,7 @@ public class AllAliasesTest {
             assertEquals(Set.of("main-alias"), keychain.aliases());
             assertEquals(Set.of("foreign-alias"), otherKeychain.aliases());
         } finally {
-            otherKeychain.deleteAll();
+            otherKeychain.deleteService();
         }
     }
 
@@ -70,9 +70,9 @@ public class AllAliasesTest {
         keychain.setPassword("second", "pass2".getBytes(StandardCharsets.UTF_16LE));
         assertEquals(2, keychain.aliases().size());
 
-        keychain.deleteAll();
+        keychain.deleteService();
 
         assertTrue(keychain.aliases().isEmpty());
-        assertDoesNotThrow(() -> keychain.deleteAll());
+        assertDoesNotThrow(() -> keychain.deleteService());
     }
 }

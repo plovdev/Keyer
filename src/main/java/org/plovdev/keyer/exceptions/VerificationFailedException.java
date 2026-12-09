@@ -7,16 +7,10 @@ package org.plovdev.keyer.exceptions;
  * the enrolled data, or when an incorrect system password is entered.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.8-beta
  */
 public class VerificationFailedException extends KeyerException {
-    /**
-     * Constructs a new VerificationFailedException with no detail message.
-     */
-    public VerificationFailedException() {
-    }
-
     /**
      * Constructs a new VerificationFailedException with the specified detail message.
      *
@@ -34,14 +28,5 @@ public class VerificationFailedException extends KeyerException {
      */
     public VerificationFailedException(String message, Throwable cause) {
         super(message, cause);
-    }
-
-    /**
-     * Constructs a new VerificationFailedException with the specified cause.
-     *
-     * @param cause the underlying cause
-     */
-    public VerificationFailedException(Throwable cause) {
-        super(cause);
     }
 }

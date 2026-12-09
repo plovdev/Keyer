@@ -15,11 +15,22 @@ import static java.lang.foreign.FunctionDescriptor.ofVoid;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static org.plovdev.keyer.implementations.unix.internal.UnixNativeUtils.GLIB;
 import static org.plovdev.keyer.implementations.unix.internal.UnixNativeUtils.readString;
-import static org.plovdev.keyer.utils.NativeUtils.*;
+import static org.plovdev.keyer.utils.NativeUtils.createVarHandle;
+import static org.plovdev.keyer.utils.NativeUtils.findFunction;
 
+/**
+ * A wrapper around the native GLib {@code GError} structure.
+ * <p>
+ * Provides access to the error domain, code, and message, and automatically
+ * frees the underlying native memory when closed.
+ *
+ * @author PlovDev
+ * @version 1.9
+ * @since 1.9
+ */
 public final class GError implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(GError.class);
-    private static final MethodHandle G_ERROR_FREE = findFunction(GLIB, LINKER, "g_error_free", ofVoid(ADDRESS));
+    private static final MethodHandle G_ERROR_FREE = findFunction(GLIB, "g_error_free", ofVoid(ADDRESS));
 
     private static final StructLayout G_ERROR_STRUCT = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("domain"),
@@ -36,6 +47,11 @@ public final class GError implements AutoCloseable {
     private final int code;
     private final String message;
 
+    /**
+     * Constructs a new GError wrapper from the given native pointer.
+     *
+     * @param errPtr the pointer to the native GError structure
+     */
     public GError(@NonNull MemorySegment errPtr) {
         this.errorPtr = errPtr.reinterpret(16);
         this.domain = (int) DOMAIN_HANDLE.get(errorPtr, 0L);
@@ -43,22 +59,47 @@ public final class GError implements AutoCloseable {
         this.message = readString((MemorySegment) MSG_HANDLE.get(errorPtr, 0L));
     }
 
+    /**
+     * Returns the pointer to the native GError structure.
+     *
+     * @return the native error pointer
+     */
     public MemorySegment getErrorPtr() {
         return errorPtr;
     }
 
+    /**
+     * Returns the error domain.
+     *
+     * @return the error domain code
+     */
     public int domain() {
         return domain;
     }
 
+    /**
+     * Returns the error code.
+     *
+     * @return the error code within the domain
+     */
     public int code() {
         return code;
     }
 
+    /**
+     * Returns the human-readable error message.
+     *
+     * @return the error message
+     */
     public String message() {
         return message;
     }
 
+    /**
+     * Frees the native GError structure.
+     * <p>
+     * Errors during cleanup are logged but not propagated.
+     */
     @Override
     public void close() {
         try {

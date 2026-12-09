@@ -19,6 +19,17 @@ import static org.plovdev.keyer.implementations.unix.internal.UnixNativeUtils.GL
 import static org.plovdev.keyer.implementations.unix.internal.UnixNativeUtils.GOBJECT;
 import static org.plovdev.keyer.utils.NativeUtils.*;
 
+/**
+ * A wrapper around the native GLib {@code GList} structure.
+ * <p>
+ * Provides iteration over native list nodes and automatically frees
+ * the list and its elements when closed.
+ *
+ * @param <T> the type of elements in this list
+ * @author PlovDev
+ * @version 1.9
+ * @since 1.9
+ */
 public class GList<T> implements Iterable<T>, Iterator<T>, AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(GList.class);
 
@@ -33,6 +44,12 @@ public class GList<T> implements Iterable<T>, Iterator<T>, AutoCloseable {
     private MemorySegment currentNode;
     private final Function<MemorySegment, T> objectConverter;
 
+    /**
+     * Constructs a new GList wrapper.
+     *
+     * @param glistPtr        the pointer to the head of the native GList
+     * @param objectConverter a function to convert a native data pointer into a Java object
+     */
     public GList(MemorySegment glistPtr, Function<MemorySegment, T> objectConverter) {
         this.headGlistPtr = glistPtr;
         this.objectConverter = objectConverter;
@@ -40,20 +57,41 @@ public class GList<T> implements Iterable<T>, Iterator<T>, AutoCloseable {
         currentNode = glistPtr;
     }
 
+    /**
+     * Returns the pointer to the head of the native GList.
+     *
+     * @return the native list pointer
+     */
     public MemorySegment getGlistPtr() {
         return headGlistPtr;
     }
 
+    /**
+     * Returns an iterator over the elements in this list.
+     *
+     * @return an iterator over the elements
+     */
     @Override
     public @NonNull Iterator<T> iterator() {
         return this;
     }
 
+    /**
+     * Checks whether the iteration has more elements.
+     *
+     * @return {@code true} if there are more elements, {@code false} otherwise
+     */
     @Override
     public boolean hasNext() {
         return !isMemorySegmentEmpty(currentNode);
     }
 
+    /**
+     * Returns the next element in the iteration.
+     *
+     * @return the next element
+     * @throws NoSuchElementException if the iteration has no more elements
+     */
     @Override
     public T next() {
         if (!hasNext()) {
@@ -67,6 +105,11 @@ public class GList<T> implements Iterable<T>, Iterator<T>, AutoCloseable {
         return objectConverter.apply(data);
     }
 
+    /**
+     * Frees the native GList and all its elements.
+     * <p>
+     * Errors during cleanup are logged but not propagated.
+     */
     @Override
     public void close() {
         try {

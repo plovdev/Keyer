@@ -86,13 +86,19 @@ public class WindowsKeychain implements Keychain {
         return SUPPORTED_METHODS;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Set<String> aliases() {
         return WindowsKeychainNative.getAllAliases(appId);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void deleteAll() {
+    public void deleteService() {
         WindowsKeychainNative.deleteAll(appId);
     }
 }

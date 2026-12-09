@@ -14,6 +14,16 @@ import static org.plovdev.keyer.implementations.unix.internal.UnixNativeUtils.*;
 import static org.plovdev.keyer.utils.NativeUtils.findFunction;
 import static org.plovdev.keyer.utils.NativeUtils.isMemorySegmentEmpty;
 
+/**
+ * A converter that extracts an alias from a native {@code SecretRetrievable} object.
+ * <p>
+ * Looks up the {@code "alias"} attribute in the retrievable's hash table
+ * and returns it as a Java string.
+ *
+ * @author PlovDev
+ * @version 1.9
+ * @since 1.9
+ */
 public final class AliasObjectConverter implements Function<MemorySegment, String> {
     private static final Logger log = LoggerFactory.getLogger(AliasObjectConverter.class);
     public static final AliasObjectConverter INSTANCE = new AliasObjectConverter();
@@ -22,9 +32,19 @@ public final class AliasObjectConverter implements Function<MemorySegment, Strin
     private static final MethodHandle HASH_TABLE_LOOKUP = findFunction(GLIB, "g_hash_table_lookup", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS));
     private static final MethodHandle HASH_TABLE_UNREF = findFunction(GLIB, "g_hash_table_unref", FunctionDescriptor.ofVoid(ADDRESS));
 
+    /**
+     * Private constructor to prevent instantiation.
+     */
     private AliasObjectConverter() {
     }
 
+    /**
+     * Extracts the alias from the given native {@code SecretRetrievable} pointer.
+     *
+     * @param secretRetrievablePtr the pointer to the native retrievable object
+     * @return the alias string, or {@code null} if it cannot be extracted
+     * @throws RuntimeException if a native call fails
+     */
     @Override
     public @Nullable String apply(MemorySegment secretRetrievablePtr) {
         if (isMemorySegmentEmpty(secretRetrievablePtr)) {

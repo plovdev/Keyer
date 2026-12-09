@@ -265,7 +265,7 @@ public final class MacOsKeychainNative {
      * @param alias the account name
      * @throws KeyerException if the item exists but cannot be deleted
      */
-    public static synchronized void deletePassword(String appId, String alias) {
+    public static void deletePassword(String appId, String alias) {
         Objects.requireNonNull(appId);
         Objects.requireNonNull(alias);
 
@@ -283,7 +283,14 @@ public final class MacOsKeychainNative {
         }
     }
 
-    public static @NonNull Set<String> getAllAliases(String appId) {
+    /**
+     * Retrieves all alias names stored in the Keychain for the given application.
+     *
+     * @param appId the application identifier (service name)
+     * @return a set of all stored alias names, or an empty set if none exist
+     * @throws KeyerException if a native call fails
+     */
+    public static synchronized @NonNull Set<String> getAllAliases(String appId) {
         Objects.requireNonNull(appId);
         Set<String> aliases = new HashSet<>();
 
@@ -308,8 +315,8 @@ public final class MacOsKeychainNative {
                     long cfItemsCount = (long) CF_ARRAY_GET_COUNT.invokeExact(cfArray);
                     for (long l = 0; l < cfItemsCount; l++) {
                         MemorySegment cfDict = (MemorySegment) CF_ARRAY_GET_AT_INDEX.invokeExact(cfArray, l);
-                        MemorySegment cfAlais = (MemorySegment) CF_DICT_GET_VALUE.invokeExact(cfDict, ATTR_ACCOUNT);
-                        String alias = readCFString(arena, cfAlais);
+                        MemorySegment cfAlias = (MemorySegment) CF_DICT_GET_VALUE.invokeExact(cfDict, ATTR_ACCOUNT);
+                        String alias = readCFString(arena, cfAlias);
                         if (alias != null) {
                             aliases.add(alias);
                         }
@@ -332,6 +339,14 @@ public final class MacOsKeychainNative {
         return aliases;
     }
 
+    /**
+     * Deletes all passwords associated with the given application from the Keychain.
+     * <p>
+     * If no entries exist, the operation succeeds silently.
+     *
+     * @param appId the application identifier (service name)
+     * @throws KeyerException if a native call fails
+     */
     public static void deleteAll(String appId) {
         Objects.requireNonNull(appId);
 
@@ -348,7 +363,16 @@ public final class MacOsKeychainNative {
         }
     }
 
-    private static int deletePassword(Arena arena, MemorySegment appId, MemorySegment alias) throws Throwable {
+    /**
+     * Deletes a specific password entry or all entries for the application.
+     *
+     * @param arena the arena used to allocate native memory
+     * @param appId the application identifier (service name)
+     * @param alias the account name, or {@code null} to delete all entries
+     * @return the native operation status code
+     * @throws Throwable if a native call fails
+     */
+    private static synchronized int deletePassword(Arena arena, MemorySegment appId, MemorySegment alias) throws Throwable {
         MemorySegment[] keys = {CLASS, ATTR_SERVICE, ATTR_ACCOUNT};
         MemorySegment[] vals = {CLASS_GENERIC_PASSWORD, appId, alias};
 

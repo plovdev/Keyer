@@ -8,7 +8,7 @@ import org.plovdev.keyer.AuthorizationMethod;
  * or keychain implementation.
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.8-beta
  */
 public class UnsupportedAuthorizationMethodException extends UnsupportedOperationException {

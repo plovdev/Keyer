@@ -19,7 +19,8 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static org.plovdev.keyer.implementations.win.internal.VerifyDialogConfig.DEFAULT_CAPTION;
 import static org.plovdev.keyer.implementations.win.internal.VerifyDialogConfig.DEFAULT_TITLE;
-import static org.plovdev.keyer.utils.NativeUtils.*;
+import static org.plovdev.keyer.utils.NativeUtils.createVarHandle;
+import static org.plovdev.keyer.utils.NativeUtils.findFunction;
 
 /**
  * Low-level native utilities for Windows Credential Manager access.
@@ -39,8 +40,8 @@ public final class WindowsNativeUtils {
     static final SymbolLookup KERNEL32 = SymbolLookup.libraryLookup("Kernel32", SHARED);
     static final SymbolLookup OLE32 = SymbolLookup.libraryLookup("Ole32", SHARED);
 
-    static final MethodHandle GET_LAST_ERROR = findFunction(KERNEL32, LINKER, "GetLastError", FunctionDescriptor.of(ValueLayout.JAVA_INT));
-    static final MethodHandle CO_TASK_MEM_FREE = findFunction(OLE32, LINKER, "CoTaskMemFree", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
+    static final MethodHandle GET_LAST_ERROR = findFunction(KERNEL32, "GetLastError", FunctionDescriptor.of(ValueLayout.JAVA_INT));
+    static final MethodHandle CO_TASK_MEM_FREE = findFunction(OLE32, "CoTaskMemFree", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
 
     static final Linker.Option GET_LAST_ERROR_OPTION = Linker.Option.captureCallState("GetLastError");
     static final StructLayout CAPTURED_STATE_LAYOUT = Linker.Option.captureStateLayout();
@@ -146,10 +147,13 @@ public final class WindowsNativeUtils {
      *
      * @param status operation status code
      * @throws AccessDeniedException                     if access is denied
-     * @throws IllegalArgumentException                  if the parameter is invalid
+     * @throws AccountBlockedException                   if the account is blocked
+     * @throws IllegalArgumentException                  if the parameter or flags are invalid
      * @throws UnsupportedOperationException             if the call is not implemented
      * @throws VerificationFailedException               if verification fails
      * @throws VerificationPasswordNotSpecifiedException if no verification password is configured
+     * @throws IllegalStateException                     if the logon session does not exist
+     * @throws AuthenticationCanceledException           if the user cancels authentication
      * @throws KeyerException                            for any other unknown error code
      */
     static void throwException(int status) {
@@ -158,7 +162,7 @@ public final class WindowsNativeUtils {
             case SUCCESS, NOT_FOUND, ALREADY_EXISTS:
                 break;
             case ACCESS_DENIED:
-                throw new AccessDeniedException();
+                throw new AccessDeniedException("Windows access denied");
             case ACCOUNT_BLOCKED:
                 throw new AccountBlockedException("Account blocked");
             case INVALID_PARAMETER:
@@ -168,7 +172,7 @@ public final class WindowsNativeUtils {
             case LOGON_FAILURE:
                 throw new VerificationFailedException("Verification password is incorrect");
             case ACCOUNT_RESTRICTION:
-                throw new VerificationPasswordNotSpecifiedException();
+                throw new VerificationPasswordNotSpecifiedException("Password not installed");
             case NO_SUCH_LOGON_SESSION:
                 throw new IllegalStateException("Current logon session does not exist");
             case INVALID_FLAGS:
@@ -180,6 +184,13 @@ public final class WindowsNativeUtils {
         }
     }
 
+    /**
+     * Loads the verification dialog configuration from a resource file.
+     * <p>
+     * If the configuration file is not found, the default configuration is returned.
+     *
+     * @return the loaded or default {@link VerifyDialogConfig}
+     */
     static VerifyDialogConfig loadVerifyDialogConfig() {
         String fileName = "wcm-verify-dialog.config";
         ClassLoader cl = Thread.currentThread().getContextClassLoader();
@@ -199,6 +210,12 @@ public final class WindowsNativeUtils {
         }
     }
 
+    /**
+     * Frees native memory allocated by the Windows API.
+     *
+     * @param toClear the native memory segments to free
+     * @throws Throwable if a native call fails
+     */
     static void executeClear(MemorySegment @NonNull ... toClear) throws Throwable {
         for (MemorySegment segment : toClear) {
             if (segment != null) {
@@ -241,6 +258,13 @@ public final class WindowsNativeUtils {
         }
     }
 
+    /**
+     * Calculates the byte length of a null-terminated UTF-16LE string in native memory.
+     *
+     * @param str the native string segment
+     * @return the length in bytes, including the null terminator, or 0 if the segment is empty
+     * @throws Throwable if a native call fails
+     */
     static int getStrLength(MemorySegment str) throws Throwable {
         if (NativeUtils.isMemorySegmentEmpty(str)) {
             return 0;

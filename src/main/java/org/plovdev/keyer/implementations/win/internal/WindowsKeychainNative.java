@@ -253,6 +253,13 @@ public final class WindowsKeychainNative {
         }
     }
 
+    /**
+     * Retrieves all alias names stored in Windows Credential Manager for the given application.
+     *
+     * @param appId the application identifier
+     * @return a set of all stored alias names, or an empty set if none exist
+     * @throws KeyerException if the Windows API call fails
+     */
     public static synchronized @NonNull Set<String> getAllAliases(String appId) {
         Objects.requireNonNull(appId);
         Set<String> aliases = new HashSet<>();
@@ -285,6 +292,14 @@ public final class WindowsKeychainNative {
         return aliases;
     }
 
+    /**
+     * Deletes all credentials associated with the given application from Windows Credential Manager.
+     * <p>
+     * If no credentials exist, the operation succeeds silently.
+     *
+     * @param appId the application identifier
+     * @throws KeyerException if the Windows API call fails
+     */
     public static void deleteAll(String appId) {
         Objects.requireNonNull(appId);
 
@@ -307,6 +322,14 @@ public final class WindowsKeychainNative {
         }
     }
 
+    /**
+     * Deletes a specific credential by its target name.
+     *
+     * @param arena      the arena used to allocate native memory
+     * @param targetName the native target name of the credential to delete
+     * @throws KeyerException if the Windows API call fails
+     * @throws Throwable      if a native call fails
+     */
     private static synchronized void deletePassword(@NonNull Arena arena, MemorySegment targetName) throws Throwable {
         MemorySegment lastError = arena.allocate(CAPTURED_STATE_LAYOUT);
         int delStatus = (int) DELETE_PASSWORD.invokeExact(lastError, targetName, CRED_TYPE_GENERIC, 0);
@@ -315,6 +338,13 @@ public final class WindowsKeychainNative {
         }
     }
 
+    /**
+     * Extracts the target names from the given native credentials array.
+     *
+     * @param array the native credentials array
+     * @return a list of target name segments, or an empty list if none found
+     * @throws Throwable if a native call fails
+     */
     private static @NonNull List<MemorySegment> getAllTargetNames(@NonNull CredsArray array) throws Throwable {
         List<MemorySegment> targetNames = new ArrayList<>();
         for (int i = 0; i < array.count(); i++) {
@@ -327,7 +357,16 @@ public final class WindowsKeychainNative {
         return targetNames;
     }
 
-    private static CredsArray prepareCredsArray(@NonNull Arena arena, String appId) throws Throwable {
+    /**
+     * Enumerates credentials for the given application and wraps them in a {@link CredsArray}.
+     *
+     * @param arena the arena used to allocate native memory
+     * @param appId the application identifier
+     * @return a {@link CredsArray} containing the enumerated credentials
+     * @throws KeyerException if the Windows API call fails
+     * @throws Throwable      if a native call fails
+     */
+    private static @NonNull CredsArray prepareCredsArray(@NonNull Arena arena, String appId) throws Throwable {
         MemorySegment lastError = arena.allocate(CAPTURED_STATE_LAYOUT);
         MemorySegment countSegment = arena.allocate(JAVA_INT);
         MemorySegment pCredsArray = arena.allocate(ADDRESS);

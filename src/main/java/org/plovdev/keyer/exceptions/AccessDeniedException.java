@@ -12,16 +12,10 @@ package org.plovdev.keyer.exceptions;
  * </ul>
  *
  * @author PlovDev
- * @version 1.8
+ * @version 1.9
  * @since 1.6
  */
 public class AccessDeniedException extends KeyerException {
-    /**
-     * Constructs a new AccessDeniedException with no detail message.
-     */
-    public AccessDeniedException() {
-    }
-
     /**
      * Constructs a new AccessDeniedException with the specified detail message.
      *
@@ -39,14 +33,5 @@ public class AccessDeniedException extends KeyerException {
      */
     public AccessDeniedException(String message, Throwable cause) {
         super(message, cause);
-    }
-
-    /**
-     * Constructs a new AccessDeniedException with the specified cause.
-     *
-     * @param cause the underlying cause
-     */
-    public AccessDeniedException(Throwable cause) {
-        super(cause);
     }
 }

@@ -39,9 +39,15 @@ public final class UnixNativeUtils {
     static final MemorySegment ALIAS_MEMORY_SEGMENT = ARENA.allocateFrom("alias");
     static final MethodHandle STRLEN = findFunction(DEFAULT, "strlen", FunctionDescriptor.of(ValueLayout.JAVA_LONG, ADDRESS));
 
-    private static final MethodHandle SECRET_ERROR_GET_QUARK = findFunction(SECRET,"secret_error_get_quark", FunctionDescriptor.of(ValueLayout.JAVA_INT));
+    private static final MethodHandle SECRET_ERROR_GET_QUARK = findFunction(SECRET, "secret_error_get_quark", FunctionDescriptor.of(ValueLayout.JAVA_INT));
     public static final int SECRET_ERROR_DOMAIN = getQuark();
 
+    /**
+     * Retrieves the GLib quark for secret service errors.
+     *
+     * @return the error domain quark
+     * @throws ExceptionInInitializerError if the native call fails
+     */
     private static int getQuark() {
         try {
             return (int) SECRET_ERROR_GET_QUARK.invokeExact();
@@ -91,6 +97,13 @@ public final class UnixNativeUtils {
         return lookup;
     }
 
+    /**
+     * Reads a null-terminated UTF-8 string from native memory.
+     *
+     * @param msgPtr the pointer to the native string
+     * @return the decoded Java string
+     * @throws KeyerException if the string cannot be read
+     */
     public static String readString(MemorySegment msgPtr) {
         try {
             long len = (long) STRLEN.invokeExact(msgPtr);
@@ -112,6 +125,16 @@ public final class UnixNativeUtils {
         return arena.allocateFrom(String.format("%s - %s", app, alias));
     }
 
+    /**
+     * Throws the appropriate exception for the given GLib error.
+     * <p>
+     * If the error is {@code NO_SUCH_OBJECT}, the method returns silently.
+     *
+     * @param error the native GLib error structure
+     * @throws AccessDeniedException    if the secret service is locked
+     * @throws IllegalArgumentException if the secret type is wrong
+     * @throws KeyerException           for all other errors
+     */
     static void throwException(@NonNull GError error) {
         String msg = error.message();
         int code = error.code();
