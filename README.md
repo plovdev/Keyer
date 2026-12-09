@@ -2,13 +2,6 @@
 
 **Keyer** — это современная и легковесная библиотека для работы с системными хранилищами паролей напрямую из Java.
 
-## Keyer 1.9 is coming soon!
-- JPMS
-- more keyer methods
-- verify dialog customizing
-- Linux(Debian, Ubuntu) support. Tests on real machines!
-- and other
-
 ![Java Version](https://img.shields.io/badge/Java%2025-green)
 ![License](https://img.shields.io/badge/Public%20Domain-blue)
 ![Native](https://img.shields.io/badge/Project%20Panama-red)
@@ -27,15 +20,14 @@
 <dependency>
     <groupId>io.github.plovdev</groupId>
     <artifactId>keyer</artifactId>
-    <version>1.8</version> <!-- Latest version -->
-    <!-- <version>1.9-beta</version> <- Comming soon -->
+    <version>1.9-beta</version> <!-- Latest version -->
 </dependency>
 ```
 
 И Gradle:
 
 ```groovy
-implementation("io.github.plovdev:keyer:1.8")
+implementation("io.github.plovdev:keyer:1.9-beta")
 ```
 
 ## Быстрый старт
@@ -80,7 +72,7 @@ public class KeyerTest {
 public class KeyerEncodingTest {
     private static final Keychain keychain = Keychain.getKeychain(KeyerEncodingTest.class);
     private static final String APP = "APP";
-    
+
     public static void processPassword(String password) {
         byte[] raw = password.getBytes(StandardCharsets.UTF_16LE);
         keychain.setPassword(APP, raw);
@@ -96,6 +88,24 @@ public class KeyerEncodingTest {
 ```
 
 ## Changelog
+
+### Что нового в весрии 1.9(beta)?
+
+- В версии **1.9** наконец то появилась полная поддержка Linux через `libsecret`.
+- Появились методы `aliases` и `deleteService`, для работы с самим сервисом по _appId_.
+- Keyer теперь является **модульной библиотекой** - _JPMS_ module `plovdev.keyer`.
+- А так же теперь можно настроить _заголовок и подпись_ в диалоге ввода пароля на Windows.
+
+## Windows кастомизация диалога
+
+Вы можете настроить заголовок и подпись диалога через файл ресурсов `wcm-verify-dialog.config`
+
+```properties
+dialog.title=MyApp
+dialog.caption=Enter password
+```
+
+Подробнее в examples.
 
 ### Что нового в версии 1.8?
 
@@ -129,6 +139,8 @@ Keyer тестируется через GitHub Actions при каждом пу�
 - Windows Server 2022
 - Windows Server 2025
 - Windows 11
+- Ubuntu Latest
+- Ubuntu 24.04 Arm64
 
 ![MAC](https://img.shields.io/badge/MAC-red)
 ![WINDOWS](https://img.shields.io/badge/WINDOWS-blue)
@@ -139,6 +151,7 @@ Keyer тестируется через GitHub Actions при каждом пу�
 - macOS 10.15
 - Windows 10
 - Windows 11
+- Debian 13
 
 Все тесты успешно проходят. Если вы обнаружите ошибку, пожалуйста, сообщите о ней
 в [Issues](https://github.com/plovdev/Keyer/issues).
@@ -147,10 +160,7 @@ Keyer тестируется через GitHub Actions при каждом пу�
 
 ### Тестирование на Unix-подобных системах
 
-На данный момент тестирование на Linux и других Unix-подобных системах **не проводится**, так как у нас нет доступа к
-таким платформам, а для запуска тестов в CI требуется разблокировка `libsecret` через GUI.
-
-Буду очень признателен, если кто-то сможет протестировать проект на Unix-системах и поделится результатом!
+С версии 1.9 Keyer стабильно работает на Linux системах, и со временем это будет еще стабильнее и больше поддержки.
 
 ## Пару слов о дистрибуции приложений с Keyer
 

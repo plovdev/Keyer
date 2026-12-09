@@ -7,7 +7,7 @@
     <groupId>io.github.plovdev</groupId>
     <artifactId>keyer</artifactId>
     <name>Keyer</name>
-    <version>1.9-alpha</version>
+    <version>1.9-beta</version>
     <description>Keyer - Lightweight Native Keychain Access for Java</description>
     <url>https://github.com/plovdev/Keyer</url>
 
