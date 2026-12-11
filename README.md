@@ -148,15 +148,16 @@ Keyer тестируется через GitHub Actions при каждом пу�
 
 Локально тестируется на реальном железе:
 
-- macOS 10.15
-- Windows 10
-- Windows 11
-- Debian 13
+- macOS 10.15 (MacBook Air A1466, x86_64, Intel Core i7, 8GB DDR3)
+- Windows 10 Bootcamp (MacBook Air A1466, x86_64, Intel Core i7, 8GB DDR3)
+- Windows 11 (Gigabyte B450M, x64, AMD Ryzen 5 3600, 16GB DDR4)
+- Debian 13 (P5GPL-X SE, x86_64, Intel Pentium 4 524, 2GB DDR-400)
+- Arch Linux 7.3.7 (Aspire A315-21, x86_64, AMD A6-9220e, 4GB DDR3)
 
 Все тесты успешно проходят. Если вы обнаружите ошибку, пожалуйста, сообщите о ней
 в [Issues](https://github.com/plovdev/Keyer/issues).
 
-Так же, начиная с версии 1.7-beta Keyer проверяется Qodana.
+Также, начиная с версии 1.7-beta Keyer проверяется Qodana.
 
 ### Тестирование на Unix-подобных системах
 

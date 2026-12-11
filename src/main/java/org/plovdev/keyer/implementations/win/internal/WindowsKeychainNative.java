@@ -95,7 +95,7 @@ public final class WindowsKeychainNative {
      * @return password as byte array, or {@code null} if not found.
      * @throws KeyerException if the Windows API call fails.
      */
-    public static synchronized byte @Nullable [] getRawPassword(String appId, String alias) {
+    public static byte @Nullable [] getRawPassword(String appId, String alias) {
         Objects.requireNonNull(appId);
         Objects.requireNonNull(alias);
 
@@ -184,7 +184,7 @@ public final class WindowsKeychainNative {
      * @param method      the authorization method.
      * @throws KeyerException if the Windows API call fails.
      */
-    public static synchronized void setPassword(String appId, String alias, byte[] newPassword, AuthorizationMethod method) {
+    public static void setPassword(String appId, String alias, byte[] newPassword, AuthorizationMethod method) {
         Objects.requireNonNull(appId);
         Objects.requireNonNull(alias);
         Objects.requireNonNull(newPassword);
@@ -260,7 +260,7 @@ public final class WindowsKeychainNative {
      * @return a set of all stored alias names, or an empty set if none exist
      * @throws KeyerException if the Windows API call fails
      */
-    public static synchronized @NonNull Set<String> getAllAliases(String appId) {
+    public static @NonNull Set<String> getAllAliases(String appId) {
         Objects.requireNonNull(appId);
         Set<String> aliases = new HashSet<>();
 
@@ -305,14 +305,16 @@ public final class WindowsKeychainNative {
 
         try (Arena arena = Arena.ofConfined();
              CredsArray array = prepareCredsArray(arena, appId)) {
-            List<MemorySegment> segments = getAllTargetNames(array);
-            if (segments.isEmpty()) {
-                log.debug("No found to delete, appId: {}", appId);
-                return;
-            }
+            synchronized (WindowsKeychainNative.class) {
+                List<MemorySegment> segments = getAllTargetNames(array);
+                if (segments.isEmpty()) {
+                    log.debug("No found to delete, appId: {}", appId);
+                    return;
+                }
 
-            for (MemorySegment segment : segments) {
-                deletePassword(arena, segment);
+                for (MemorySegment segment : segments) {
+                    deletePassword(arena, segment);
+                }
             }
             log.debug("All passwords in {} were deleted", appId);
         } catch (KeyerException e) {
@@ -330,7 +332,7 @@ public final class WindowsKeychainNative {
      * @throws KeyerException if the Windows API call fails
      * @throws Throwable      if a native call fails
      */
-    private static synchronized void deletePassword(@NonNull Arena arena, MemorySegment targetName) throws Throwable {
+    private static void deletePassword(@NonNull Arena arena, MemorySegment targetName) throws Throwable {
         MemorySegment lastError = arena.allocate(CAPTURED_STATE_LAYOUT);
         int delStatus = (int) DELETE_PASSWORD.invokeExact(lastError, targetName, CRED_TYPE_GENERIC, 0);
         if (delStatus == 0) {

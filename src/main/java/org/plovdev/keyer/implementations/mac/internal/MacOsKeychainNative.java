@@ -113,7 +113,7 @@ public final class MacOsKeychainNative {
      * @return password as byte array, or {@code null} if not found
      * @throws KeyerException if a native call fails unexpectedly
      */
-    public static synchronized byte @Nullable [] getRawPassword(String app, String alias) {
+    public static byte @Nullable [] getRawPassword(String app, String alias) {
         Objects.requireNonNull(app);
         Objects.requireNonNull(alias);
 
@@ -127,7 +127,10 @@ public final class MacOsKeychainNative {
             try {
                 MemorySegment resultPtr = arena.allocate(ADDRESS);
 
-                int status = (int) GET_PASSWORD.invokeExact(queryDict, resultPtr);
+                int status;
+                synchronized (MacOsKeychainNative.class) {
+                    status = (int) GET_PASSWORD.invokeExact(queryDict, resultPtr);
+                }
                 log.debug("Password getting status: {}", status);
                 if (status == NOT_FOUND) return null;
                 throwException(status);
@@ -189,7 +192,7 @@ public final class MacOsKeychainNative {
      * @param newPassword the password as byte array.
      * @throws KeyerException if the operation fails.
      */
-    public static synchronized void setPassword(String app, String alias, AuthorizationMethod method, byte[] newPassword) {
+    public static void setPassword(String app, String alias, AuthorizationMethod method, byte[] newPassword) {
         Objects.requireNonNull(app);
         Objects.requireNonNull(alias);
         Objects.requireNonNull(method);
@@ -225,29 +228,34 @@ public final class MacOsKeychainNative {
                         upVals.add(ACCESSIBLE_WHEN_UNLOCKED);
                     }
                 }
-
                 MemorySegment updateDict = createDict(arena, upKeys.toArray(MemorySegment[]::new), upVals.toArray(MemorySegment[]::new));
-                int status = (int) UPDATE_PASSWORD.invokeExact(queryDict, updateDict);
 
-                if (status == NOT_FOUND) {
-                    upKeys.add(CLASS);
-                    upVals.add(CLASS_GENERIC_PASSWORD);
-                    upKeys.add(ATTR_SERVICE);
-                    upVals.add(appStr);
-                    upKeys.add(ATTR_ACCOUNT);
-                    upVals.add(aliasStr);
-                    MemorySegment addDict = createDict(arena, upKeys.toArray(MemorySegment[]::new), upVals.toArray(MemorySegment[]::new));
-                    status = (int) ADD_PASSWORD.invokeExact(addDict, MemorySegment.NULL);
-                    executeClear(addDict);
+                try {
+                    int status;
+                    synchronized (MacOsKeychainNative.class) {
+                        status = (int) UPDATE_PASSWORD.invokeExact(queryDict, updateDict);
+
+                        if (status == NOT_FOUND) {
+                            upKeys.add(CLASS);
+                            upVals.add(CLASS_GENERIC_PASSWORD);
+                            upKeys.add(ATTR_SERVICE);
+                            upVals.add(appStr);
+                            upKeys.add(ATTR_ACCOUNT);
+                            upVals.add(aliasStr);
+                            MemorySegment addDict = createDict(arena, upKeys.toArray(MemorySegment[]::new), upVals.toArray(MemorySegment[]::new));
+                            status = (int) ADD_PASSWORD.invokeExact(addDict, MemorySegment.NULL);
+                            executeClear(addDict);
+                        }
+                    }
+                    throwException(status);
+                } finally {
+                    executeClear(queryDict, updateDict);
                 }
-
-                executeClear(queryDict, updateDict);
-                throwException(status);
             } finally {
-                executeClear(appStr, aliasStr, passData);
                 if (passBlob != MemorySegment.NULL) {
                     passBlob.fill((byte) 0);
                 }
+                executeClear(appStr, aliasStr, passData);
             }
         } catch (KeyerException e) {
             throw e;
@@ -290,7 +298,7 @@ public final class MacOsKeychainNative {
      * @return a set of all stored alias names, or an empty set if none exist
      * @throws KeyerException if a native call fails
      */
-    public static synchronized @NonNull Set<String> getAllAliases(String appId) {
+    public static @NonNull Set<String> getAllAliases(String appId) {
         Objects.requireNonNull(appId);
         Set<String> aliases = new HashSet<>();
 
@@ -302,8 +310,11 @@ public final class MacOsKeychainNative {
 
             try {
                 MemorySegment resultPtr = arena.allocate(ADDRESS);
-                int result = (int) GET_PASSWORD.invokeExact(queryDict, resultPtr);
-                throwException(result);
+                int status;
+                synchronized (MacOsKeychainNative.class) {
+                    status = (int) GET_PASSWORD.invokeExact(queryDict, resultPtr);
+                }
+                throwException(status);
 
                 MemorySegment cfArray = resultPtr.get(ADDRESS, 0);
                 try {
@@ -372,7 +383,7 @@ public final class MacOsKeychainNative {
      * @return the native operation status code
      * @throws Throwable if a native call fails
      */
-    private static synchronized int deletePassword(Arena arena, MemorySegment appId, MemorySegment alias) throws Throwable {
+    private static int deletePassword(Arena arena, MemorySegment appId, MemorySegment alias) throws Throwable {
         MemorySegment[] keys = {CLASS, ATTR_SERVICE, ATTR_ACCOUNT};
         MemorySegment[] vals = {CLASS_GENERIC_PASSWORD, appId, alias};
 
@@ -383,7 +394,9 @@ public final class MacOsKeychainNative {
 
         MemorySegment queryDict = createDict(arena, keys, vals);
         try {
-            return (int) DELETE_PASSWORD.invokeExact(queryDict);
+            synchronized (MacOsKeychainNative.class) {
+                return (int) DELETE_PASSWORD.invokeExact(queryDict);
+            }
         } finally {
             executeClear(alias, appId, queryDict);
         }

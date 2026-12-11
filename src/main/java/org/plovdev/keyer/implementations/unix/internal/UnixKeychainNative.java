@@ -83,20 +83,25 @@ public final class UnixKeychainNative {
      * @return password as byte array, or {@code null} if not found
      * @throws KeyerException if a native call fails
      */
-    public static synchronized byte @Nullable [] getRawPassword(String appId, String alias) {
+    public static byte @Nullable [] getRawPassword(String appId, String alias) {
         Objects.requireNonNull(appId);
         Objects.requireNonNull(alias);
 
         try (var arena = Arena.ofConfined()) {
+            MemorySegment secretSchema = getSchemaFor(appId);
+            MemorySegment aliasSegment = arena.allocateFrom(alias);
             MemorySegment errorPtr = arena.allocate(ADDRESS);
-            MemorySegment secureValuePtr = (MemorySegment) LOOKUP_SYNC.invokeExact(
-                    getSchemaFor(appId),
-                    NULL,
-                    errorPtr,
-                    ALIAS_MEMORY_SEGMENT,
-                    arena.allocateFrom(alias),
-                    NULL
-            );
+            MemorySegment secureValuePtr;
+            synchronized (UnixKeychainNative.class) {
+                secureValuePtr = (MemorySegment) LOOKUP_SYNC.invokeExact(
+                        secretSchema,
+                        NULL,
+                        errorPtr,
+                        ALIAS_MEMORY_SEGMENT,
+                        aliasSegment,
+                        NULL
+                );
+            }
 
             MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
             if (errorSegment.address() != 0) {
@@ -160,26 +165,32 @@ public final class UnixKeychainNative {
      * @throws KeyerException        if the operation fails.
      * @throws AccessDeniedException if the secret service is locked.
      */
-    public static synchronized void setPassword(String appId, String alias, byte[] newPassword) {
+    public static void setPassword(String appId, String alias, byte[] newPassword) {
         Objects.requireNonNull(appId);
         Objects.requireNonNull(alias);
         Objects.requireNonNull(newPassword);
 
         try (var arena = Arena.ofConfined();
              SecretValue secretValue = new SecretValue(newPassword)) {
+            MemorySegment secretSchema = getSchemaFor(appId);
+            MemorySegment label = formLabel(arena, appId, alias);
+            MemorySegment aliasPtr = arena.allocateFrom(alias);
             MemorySegment errorPtr = arena.allocate(ADDRESS);
 
-            boolean success = (boolean) STORE_SYNC.invokeExact(
-                    getSchemaFor(appId),
-                    NULL,
-                    formLabel(arena, appId, alias),
-                    secretValue.getPointer(),
-                    NULL,
-                    errorPtr,
-                    ALIAS_MEMORY_SEGMENT,
-                    arena.allocateFrom(alias),
-                    NULL
-            );
+            boolean success;
+            synchronized (UnixKeychainNative.class) {
+                success = (boolean) STORE_SYNC.invokeExact(
+                        secretSchema,
+                        NULL,
+                        label,
+                        secretValue.getPointer(),
+                        NULL,
+                        errorPtr,
+                        ALIAS_MEMORY_SEGMENT,
+                        aliasPtr,
+                        NULL
+                );
+            }
 
             MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
             if (errorSegment.address() != 0 || !success) {
@@ -225,13 +236,24 @@ public final class UnixKeychainNative {
      * @return a set of all stored alias names, or an empty set if none exist
      * @throws KeyerException if a native call fails
      */
-    public static synchronized @NonNull Set<String> getAllAliases(String appId) {
+    public static @NonNull Set<String> getAllAliases(String appId) {
         Objects.requireNonNull(appId);
         Set<String> aliases = new HashSet<>();
 
         try (Arena arena = Arena.ofConfined()) {
+            MemorySegment secretSchema = getSchemaFor(appId);
             MemorySegment errorPtr = arena.allocate(ADDRESS);
-            MemorySegment glistPtr = (MemorySegment) SEARCH_SYNC.invokeExact(getSchemaFor(appId), SECRET_SEARCH_ALL, NULL, errorPtr, NULL);
+
+            MemorySegment glistPtr;
+            synchronized (UnixKeychainNative.class) {
+                glistPtr = (MemorySegment) SEARCH_SYNC.invokeExact(
+                        secretSchema,
+                        SECRET_SEARCH_ALL,
+                        NULL,
+                        errorPtr,
+                        NULL
+                );
+            }
             MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
             if (!NativeUtils.isMemorySegmentEmpty(errorSegment)) {
                 try (GError error = new GError(errorSegment)) {
@@ -281,10 +303,13 @@ public final class UnixKeychainNative {
      * @param invokeDelete the delete action to execute
      * @throws Throwable if a native call fails
      */
-    private static synchronized void deletePassword(@NonNull DeleteAction invokeDelete) throws Throwable {
+    private static void deletePassword(@NonNull DeleteAction invokeDelete) throws Throwable {
         try (var arena = Arena.ofConfined()) {
             MemorySegment errorPtr = arena.allocate(ADDRESS);
-            boolean success = invokeDelete.invoke(errorPtr);
+            boolean success;
+            synchronized (UnixKeychainNative.class) {
+                success = invokeDelete.invoke(errorPtr);
+            }
 
             if (!success) {
                 MemorySegment errorSegment = errorPtr.get(ADDRESS, 0);
