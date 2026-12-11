@@ -20,7 +20,7 @@
 <dependency>
     <groupId>io.github.plovdev</groupId>
     <artifactId>keyer</artifactId>
-    <version>1.9-beta</version> <!-- Latest version -->
+    <version>1.9</version> <!-- Latest version -->
 </dependency>
 ```
 
@@ -89,7 +89,7 @@ public class KeyerEncodingTest {
 
 ## Changelog
 
-### Что нового в весрии 1.9(beta)?
+### Что нового в версии 1.9?
 
 - В версии **1.9** наконец то появилась полная поддержка Linux через `libsecret`.
 - Появились методы `aliases` и `deleteService`, для работы с самим сервисом по _appId_.
