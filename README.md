@@ -27,7 +27,7 @@
 И Gradle:
 
 ```groovy
-implementation("io.github.plovdev:keyer:1.9-beta")
+implementation("io.github.plovdev:keyer:1.9")
 ```
 
 ## Быстрый старт
